@@ -350,7 +350,8 @@ total is the large number, to correct, and Log saves it as one set.
     EMOM ↔ Intervals keeps the rounds and does not ask.
   - **New EMOM** is 10 × 1:00 and **new Intervals** 30 s / 30 s × 8;
     between the two the rounds carry over. Lengths step 5 s under a
-    minute and 15 s from a minute up (0:05 to 10:00); rounds 1 to 60.
+    minute and 15 s from a minute up (0:05 to 10:00; since 27 December 2026,
+    5 s up to two minutes, so 1:20 can be set); rounds 1 to 60.
   - **The pill is not tappable while a run goes**; changing the numbers
     mid-run waits for End early.
   - **Attached timer:** only an EMOM or intervals timer on a plain Sets

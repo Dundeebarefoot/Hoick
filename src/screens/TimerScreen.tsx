@@ -16,6 +16,7 @@ import {
   type TimerSpec,
 } from '../lib/timer';
 import { startPreset } from '../lib/exerciseTimer';
+import { lengthStep } from '../lib/method';
 import { useTimer, useTimerPrefs } from '../timerContext';
 import { AlarmChoice } from './AlarmChoice';
 import { SavedTimersIcon, TimerIcon } from '../icons';
@@ -74,7 +75,8 @@ function Adjust({
 }: {
   label: string;
   value: number;
-  step: number;
+  /** How far one tap moves it: a number, or worked out from where it is. */
+  step: number | ((value: number, dir: 1 | -1) => number);
   min?: number;
   /** Shown and typed as m:ss. */
   time?: boolean;
@@ -83,11 +85,12 @@ function Adjust({
   onChange: (v: number) => void;
 }) {
   const set = (v: number) => onChange(Math.max(min, Math.round(v)));
+  const by = (dir: 1 | -1) => value + dir * (typeof step === 'number' ? step : step(value, dir));
   return (
     <div className="adjust">
       <span>{label}</span>
       <div className="adjust-ctl">
-        <button type="button" aria-label={`Less: ${label}`} disabled={value <= min} onClick={() => set(value - step)}>
+        <button type="button" aria-label={`Less: ${label}`} disabled={value <= min} onClick={() => set(by(-1))}>
           {Icon.minus}
         </button>
         <NumInput
@@ -98,7 +101,7 @@ function Adjust({
           format={time ? clock : endless ? (n) => (n > 0 ? String(n) : '∞') : undefined}
           onCommit={(v) => set(v ?? min)}
         />
-        <button type="button" aria-label={`More: ${label}`} onClick={() => set(value + step)}>
+        <button type="button" aria-label={`More: ${label}`} onClick={() => set(by(1))}>
           {Icon.plus}
         </button>
       </div>
@@ -132,7 +135,7 @@ function SpecFields({ spec, onChange }: { spec: TimerSpec; onChange: (s: TimerSp
     case 'emom':
       return (
         <>
-          <Adjust label="Every" time step={15} min={10} value={spec.every} onChange={(every) => onChange({ ...spec, every })} />
+          <Adjust label="Every" time step={lengthStep} min={10} value={spec.every} onChange={(every) => onChange({ ...spec, every })} />
           <Adjust label="Rounds" endless step={1} min={0} value={spec.rounds} onChange={(rounds) => onChange({ ...spec, rounds })} />
         </>
       );

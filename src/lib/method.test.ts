@@ -22,6 +22,8 @@ import {
   methodPhases,
   roundsDone,
   savesAs,
+  stepLength,
+  tickOffPlan,
 } from './method';
 import { methodIn, straightIn } from '../db/queries';
 import { targetLine } from './prescription';
@@ -459,5 +461,45 @@ describe('a ladder done straight through', () => {
     const older: RoutineItem = { id: 'i2', exerciseId: 'press', sets: 5, repsBySet: [5, 4, 3, 2, 1], eachSide: true, load: '12 kg', rest: 60 };
     expect(asLadder(older, older.repsBySet!)).toEqual(older);
     expect(isStraight(older)).toBe(false);
+  });
+});
+
+describe('stepLength', () => {
+  it('goes 5 seconds at a time up to 2 minutes, so 1:20 can be set', () => {
+    let s = 60;
+    for (let i = 0; i < 4; i++) s = stepLength(s, 1);
+    expect(s).toBe(80);
+    expect(stepLength(80, -1)).toBe(75);
+    expect([stepLength(120, 1), stepLength(135, -1), stepLength(120, -1)]).toEqual([135, 120, 115]);
+  });
+  it('stays between its least and 10 minutes', () => {
+    expect([stepLength(5, -1), stepLength(5, -1, 0), stepLength(600, 1)]).toEqual([5, 0, 600]);
+  });
+});
+
+describe('tickOffPlan', () => {
+  const plan = (over: Partial<RoutineItem> = {}): RoutineItem => ({ id: 'i1', exerciseId: 'e', sets: 11, reps: '5', ...over });
+  const emom = { spec: { mode: 'emom', every: 60, rounds: 10 } } as const;
+
+  it("makes an attached EMOM follow the plan's rounds", () => {
+    const p = tickOffPlan(plan(), emom, false);
+    expect(p.method).toEqual({ kind: 'emom', every: 60, rounds: 11 });
+    expect(p.sets).toBe(11);
+  });
+  it("uses the timer's rounds when the plan has none", () => {
+    expect(tickOffPlan(plan({ sets: undefined }), emom, false).sets).toBe(10);
+  });
+  it('keeps "each side" in the words', () => {
+    expect(tickOffPlan(plan({ eachSide: true }), emom, false).reps).toBe('5 each side');
+  });
+  it('leaves alone a chosen format, a superset, and timers a format would lose', () => {
+    const own = plan({ method: { kind: 'emom', every: 80, rounds: 6 }, sets: 6 });
+    expect(tickOffPlan(own, emom, false)).toBe(own);
+    const i = plan();
+    expect(tickOffPlan(i, undefined, false)).toBe(i);
+    expect(tickOffPlan(i, emom, true)).toBe(i);
+    expect(tickOffPlan(i, { spec: { mode: 'emom', every: 60, rounds: 0 } }, false)).toBe(i);
+    expect(tickOffPlan(i, { spec: { mode: 'amrap', seconds: 300 } }, false)).toBe(i);
+    expect(tickOffPlan(i, { spec: { mode: 'intervals', work: 30, rest: 30, rounds: 8, warmup: 60 } }, false)).toBe(i);
   });
 });

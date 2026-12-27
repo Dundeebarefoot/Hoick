@@ -3,6 +3,18 @@
 Last updated 27 December 2026. Work happens on `further-development`;
 pushing it to `main` publishes the app (see `CLAUDE.md`).
 
+## 27 December 2026: rounds and round length in a tick-off session
+
+- In a "whole session" exercise the label under the name (EMOM, or Sets) and
+  "Change timer" now open the format sheet: rounds, and how long each lasts.
+- An attached EMOM timer follows the exercise's own rounds, so the label, the
+  target and the timer cannot disagree. A change is kept in the routine.
+- Lengths move 5 seconds a tap up to 2 minutes (then 15), so 1:20 can be set,
+  in the format sheet and in the Timer tab's EMOM.
+
+Checked in the dev preview at 375 px. Not on the phone. To try: open the
+exercise, tap the EMOM label, set 12 rounds of 1:20, start it.
+
 ## 27 December 2026: Profile, and the armour building complex
 
 - **Profile** (More → Profile, and at the top of Settings) holds the kit you

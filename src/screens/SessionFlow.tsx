@@ -65,6 +65,7 @@ import {
   loggedLine,
   runLength,
   savesAs,
+  tickOffPlan,
   timerMethod,
 } from '../lib/method';
 import { amrapValues, clearLogged, clearRound, saveAmrap } from '../lib/methodRun';
@@ -1933,6 +1934,20 @@ export function ExerciseFlow({
     await attachTimer(exercise.id, undefined);
     if (preset) toast(`${preset.name} detached from ${exercise.name}.`);
   };
+  /** A change made in a tick-off session's format sheet: this session's copy and the routine. */
+  const changeTickOff = async (change: (i: RoutineItem) => RoutineItem) => {
+    let left = false;
+    const saved = await changePlan(w.id, item.id, (i) => {
+      // What the sheet was showing: the attached timer's format, if it has none of its own yet.
+      const shown = tickOffPlan(i, preset, inGroup);
+      const next = change(shown);
+      left = isTimed(formatOf(shown)) && !isTimed(formatOf(next));
+      return next;
+    });
+    // Back to Sets or a Ladder: an attached EMOM would make it an EMOM again at once.
+    if (left && preset) await leaveTimer();
+    await savedHint(saved);
+  };
   const turnNext = group.slice(group.indexOf(item) + 1).find((i) => !complete(i));
 
   const changeRest = async (i: RoutineItem, by: number) => {
@@ -2012,7 +2027,7 @@ export function ExerciseFlow({
               {groupNote && <small>{groupNote}</small>}
             </div>
             {/* An exercise with its own EMOM, AMRAP or Intervals starts it from its timer card. */}
-            {!item.method && <ExerciseTimerButton exercise={exercise} presets={presets} onSheet={setTimerSheet} />}
+            {!tickOffPlan(item, preset, inGroup).method && <ExerciseTimerButton exercise={exercise} presets={presets} onSheet={setTimerSheet} />}
           </>
         )}
       </header>
@@ -2058,7 +2073,28 @@ export function ExerciseFlow({
       ) : (
         // A tick-off session: nothing to type, only what to do.
         <>
-          <TickOffExercise exercise={exercise} item={item} presets={presets ?? []} onChangeTimer={() => setTimerSheet('choose')} />
+          <TickOffExercise
+            key={item.id}
+            exercise={exercise}
+            item={item}
+            presets={presets ?? []}
+            inGroup={inGroup}
+            format={{
+              sets: setCount(item, entriesFor(item)),
+              rest: restFor(item),
+              onItem: (change) => void changeTickOff(change),
+              onAddSet: async () => {
+                await addSet(w.id, item.id);
+                await savedHint(await writeBack(w.id, item.id, ['sets', 'repsBySet']));
+              },
+              onRemoveSet: async () => {
+                await removeSet(w.id, item.id, setCount(item, entriesFor(item)));
+                await savedHint(await writeBack(w.id, item.id, ['sets', 'repsBySet']));
+              },
+              onRest: (by) => void changeRest(item, by),
+            }}
+            onChangeTimer={() => setTimerSheet('choose')}
+          />
           <div className="s-foot">
             <button className="btn primary big block" onClick={() => void finishExercise()}>
               Finish exercise

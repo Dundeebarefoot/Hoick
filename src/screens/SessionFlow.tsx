@@ -5,6 +5,7 @@ import { db, type Exercise, type ExerciseMethod, type Routine, type RoutineItem,
 import { describeParts, formatSeconds, hasValue, lastNotes, lastTime, loadCount, methodIn, straightIn, type LastTime, loadNumber, repsNumber, targetMetres, targetSeconds } from '../db/queries';
 import { isoDate, niceDate } from '../lib/dates';
 import { countdownPhases } from '../lib/timer';
+import { lightWeight } from '../lib/deload';
 import { expectedWeight, lastTimeSet } from '../lib/nextSet';
 import { attachedTimer } from '../lib/exerciseTimer';
 import { buildWorkoutContext } from '../lib/claude';
@@ -404,8 +405,11 @@ export function FocusExercise({
     // One round of the clock is one round of the exercise, whatever was saved last time.
     if (clockRounds) return { reps: 1 };
     const prev = lastTimeSet(last?.sets, s.setNo, s.side);
+    // In a deload week, a share of the usual weight (`src/lib/deload.ts`).
+    const light = <T extends number | undefined>(kg: T) => (kg != null && workout.deload ? lightWeight(kg, workout.deload) : kg);
+    const before = last?.sets.map((x) => ({ ...x, weight: light(x.weight) }));
     return {
-      weight: expectedWeight(s.setNo, s.side, last?.sets, entries.filter(hasValue), bw ? plannedAdded(item.load) : loadNumber(item.load)) ?? (bw ? 0 : undefined),
+      weight: expectedWeight(s.setNo, s.side, before, entries.filter(hasValue), light(bw ? plannedAdded(item.load) : loadNumber(item.load))) ?? (bw ? 0 : undefined),
       reps: (straight ? ladderTotal(item.rungs!, item.eachSide) : item.repsBySet?.[s.setNo - 1]) ?? prev?.reps ?? repsNumber(item.reps),
       seconds: prev?.seconds ?? targetSeconds(item.reps),
       metres: prev?.metres ?? targetMetres(item.reps),
@@ -1625,7 +1629,7 @@ export function RoutineList({
   }
 
   // Set-up (what it is, where, the order) lives behind "⋯"; the screen is the list to pick from.
-  const status = w && w.status !== 'in_progress' ? `${w.status === 'done' ? 'Done' : 'Skipped'} ${niceDate(w.date)}` : locked ? 'Coming up' : '';
+  const status = w && w.status !== 'in_progress' ? `${w.status === 'done' ? 'Done' : 'Skipped'} ${niceDate(w.date)}` : locked ? 'Coming up' : w?.deload ? 'Deload' : '';
   const about = [activity && activityLabel(activity), space?.name].filter(Boolean).join(' · ');
 
   return (

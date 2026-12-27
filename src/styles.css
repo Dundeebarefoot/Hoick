@@ -2875,6 +2875,21 @@ button {
   background: var(--bg);
 }
 
+/* Words with an ⓘ after them, on one line. */
+.with-tip {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* An easier week in a programme: a word under its days. */
+.cal-deload {
+  grid-column: 1 / -1;
+  font-size: var(--text-label);
+  line-height: 1;
+  text-align: center;
+  color: var(--muted);
+}
+
 .cal-day {
   display: grid;
   place-items: center;

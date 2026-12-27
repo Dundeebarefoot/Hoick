@@ -49,7 +49,7 @@ export function logTables(data: LogData, scope: LogScope, today: string): SheetT
   const every: SheetTable['rows'] = [];
   for (const w of workouts) {
     const programme = programmes.get(w.programmeId ?? '');
-    const from = programme && (w.slotKey ? `${programme.name}, week ${w.slotKey.split('-')[0]}` : programme.name);
+    const from = programme && (w.slotKey ? `${programme.name}, week ${w.slotKey.split('-')[0]}${w.deload ? ' (deload)' : ''}` : programme.name);
     const about = (first: boolean) => (first ? [w.minutes, w.rpe, w.notes] : [undefined, undefined, undefined]);
     const start = done.length;
 

@@ -109,7 +109,8 @@ export function routineCopy(r: Routine, order: number, name = `${r.name} copy`):
 
 /** A fresh run of a programme from a new start date. It starts with no sessions logged against it. */
 export function programmeCopy(p: Programme, startDate: string = isoDate()): Programme {
-  return { ...p, id: uid(), name: `${p.name} copy`, startDate, active: false, slots: p.slots.map((s) => ({ ...s })) };
+  const { pausedOn: _pausedOn, ...rest } = p;
+  return { ...rest, id: uid(), name: `${p.name} copy`, startDate, active: false, slots: p.slots.map((s) => ({ ...s })) };
 }
 
 /** Turn what was actually done in a session into a routine to use again. */

@@ -12,6 +12,7 @@ import Week from './screens/Week';
 import SpaceScreen from './screens/SpaceScreen';
 import RoutineEdit from './screens/RoutineEdit';
 import ProgrammeScreen from './screens/ProgrammeScreen';
+import ProgrammeResults from './screens/ProgrammeResults';
 import PlanScreen from './screens/Plan';
 import WorkoutScreen, { DayScreen, ExerciseScreen } from './screens/WorkoutScreen';
 import Review from './screens/Review';
@@ -144,6 +145,7 @@ function AppRoutes() {
       <Route path="/routine/:id" element={wide ? <PlanWorkspace /> : <RoutineEdit />} />
       <Route path="/plan" element={wide ? <PlanWorkspace /> : <PlanScreen />} />
       <Route path="/programme/:id" element={<ProgrammeScreen />} />
+      <Route path="/programme/:id/results" element={<ProgrammeResults />} />
       <Route path="/day/:date/:routineId" element={<DayScreen />} />
       <Route path="/workout/:id" element={<WorkoutScreen />} />
       <Route path="/workout/:id/exercise/:itemId" element={<ExerciseScreen />} />

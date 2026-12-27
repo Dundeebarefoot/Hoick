@@ -196,6 +196,15 @@ export interface Programme {
   weeks: number;
   slots: ProgrammeSlot[];
   active: boolean;
+  /**
+   * The easier weeks (1-based): half the sets (`src/lib/deload.ts`). Like the two fields below,
+   * optional and not indexed, so it needed no new database version.
+   */
+  deloadWeeks?: number[];
+  /** How much of the usual weight an easier week offers, in per cent. Undefined is all of it. */
+  deloadLoad?: number;
+  /** The day it was paused (YYYY-MM-DD), so that a dated programme picks up from there. */
+  pausedOn?: string;
   notes?: string;
 }
 
@@ -211,6 +220,12 @@ export interface Workout {
   programmeId?: string;
   /** "week-day" of the programme slot this workout fulfils. */
   slotKey?: string;
+  /**
+   * Set on a session from a programme's deload week: the share of the usual weight it offers, in
+   * per cent. Its sets are fewer on purpose, so it is never the "last time" to go by and never
+   * changes the routine. Optional and not indexed, so it needed no new database version.
+   */
+  deload?: number;
   title: string;
   prescription?: string;
   /** The activity when the session was started, so History keeps it if the plan changes. */

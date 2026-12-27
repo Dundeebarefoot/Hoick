@@ -1,5 +1,5 @@
-import type { Routine, RoutineItem, Workout } from '../db/schema';
-import { scheduleWeek, type CellState, type WeekCell } from '../db/queries';
+import type { Programme, Routine, RoutineItem, Workout } from '../db/schema';
+import { programmeWeek, scheduleWeek, slotKey, type CellState, type WeekCell } from '../db/queries';
 import { isoDate, weekDates, weekStart, weekdayIndex } from './dates';
 import { targetLine } from './prescription';
 import type { WeekStart } from './weeks';
@@ -24,11 +24,12 @@ export interface StripDay {
 
 /**
  * The seven days of the week starting `monday`, each with a dot per scheduled routine. It is the
- * Week page in miniature (built on `scheduleWeek`), so a solid dot here means a tick there.
+ * Week page in miniature (built on `scheduleWeek`), so a solid dot here means a tick there. The
+ * active programmes' sessions have dots too; those are not on the Week page.
  */
-export function weekStrip(routines: Routine[], workouts: Workout[], monday: string, weeks?: WeekStart[]): StripDay[] {
+export function weekStrip(routines: Routine[], workouts: Workout[], monday: string, weeks?: WeekStart[], programmes: Programme[] = []): StripDay[] {
   const week = scheduleWeek(routines, workouts, monday, weeks);
-  return weekDates(monday).map((date, day) => ({
+  const strip: StripDay[] = weekDates(monday).map((date, day) => ({
     date,
     day,
     dots: (week[day] ?? []).map((c) => ({
@@ -38,6 +39,16 @@ export function weekStrip(routines: Routine[], workouts: Workout[], monday: stri
       done: c.state === 'done',
     })),
   }));
+  for (const p of programmes) {
+    for (const { slot, date, workout } of programmeWeek(p, workouts, monday)) {
+      const dots = strip.find((d) => d.date === date)?.dots;
+      // A routine that is also on the weekly plan that day is one thing to do, so one dot.
+      if (!dots || dots.some((d) => d.routineId === slot.routineId)) continue;
+      const state = workout?.status === 'done' ? 'done' : workout ? 'skipped' : 'open';
+      dots.push({ routineId: `${p.id}:${slotKey(slot)}`, spaceId: p.spaceId, state, done: state === 'done' });
+    }
+  }
+  return strip;
 }
 
 /**

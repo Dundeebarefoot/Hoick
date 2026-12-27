@@ -3,6 +3,21 @@
 Last updated 27 December 2026. Work happens on `further-development`;
 pushing it to `main` publishes the app (see `CLAUDE.md`).
 
+## 27 December 2026: deload weeks, switching programmes, results
+
+- **Deload weeks** (programme → Edit): half the sets, at the usual weight, 90%
+  or 80%. Its sessions are never "last time" and never change the routine, so
+  the week after is back to normal (`src/lib/deload.ts`).
+- **Pause, pick up again, switch, run again** on the programme's page. A dated
+  programme moves on by whole weeks (`src/lib/programmeRun.ts`). A new
+  programme has 8 weeks, and waits if another is in use.
+- **Results** for each programme: sessions, weight moved by week, each exercise
+  first to latest, and its own spreadsheet.
+- "Fill all weeks from my weekly plan", and programme days on Today's strip
+  (still not on the Week page).
+
+Checked in a phone-sized browser, not on a phone.
+
 ## 27 December 2026: the log as a spreadsheet
 
 Review → Spreadsheet saves (or shares, where the phone allows it) an Excel file
@@ -20,7 +35,7 @@ Fixed:
   `src/db/queries.ts`), as the README always said; Today used to say "Rest
   day". Without calendar dates a session waits for its weekday, stays until it
   is done, and the next week begins on a Monday. Programme days are not yet on
-  the week strip or the Week page.
+  the Week page.
 - **Last time is in sight:** one line under each exercise in the session's
   list, and on the exercise. Fewer sets or reps than planned say so in amber
   ("short of 3 × 5", `src/lib/shortfall.ts`), there, in a finished session and

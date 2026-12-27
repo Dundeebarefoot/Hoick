@@ -4,10 +4,12 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Programme, type ProgrammeSlot, type Routine } from '../db/schema';
 import { closedSlots, currentWeek, isDated, nextSlot, programmeProgress, slotDate, slotKey } from '../db/queries';
 import { addDays, dayName, daysBetween, isoDate, niceDate, parseIso } from '../lib/dates';
-import { startWorkout } from '../actions';
+import { getWeeks, startWorkout } from '../actions';
+import { DELOAD_LOADS, isDeload } from '../lib/deload';
+import { activateProgramme, pauseProgramme, programmeAgain, slotsFromWeek } from '../lib/programmeRun';
 import { applyWeekSchedule, copyWeek, moveProgrammeDay, programmeCopy, repeatWeeks, weekSchedule, type Day } from '../lib/planning';
 import { repeatLabel } from '../lib/dates';
-import { Field, Icon, IconPicker, Page, Sheet, parseNumber, useBusy, useFeedback } from '../ui';
+import { Chips, Field, Icon, IconPicker, InfoTip, Page, Sheet, parseNumber, useBusy, useFeedback } from '../ui';
 import { activityOf, knownActivity } from '../lib/activities';
 import { ACTIVITY_OPTIONS, ActivityIcon } from '../icons';
 import { displayColour } from '../lib/colours';
@@ -236,6 +238,31 @@ function ProgrammeView({ id }: { id: string }) {
   const patch = (changes: Partial<Programme>) => db.programmes.update(id, changes);
   const find = (d: Day) => p.slots.find((s) => s.week === d.week && s.day === d.day);
 
+  /** Start or pick up: any other programme in use is paused, unless you keep both. */
+  const activate = run(async () => {
+    const others = (await db.programmes.toArray()).filter((o) => o.active && o.id !== id);
+    const choice = others.length
+      ? await confirm({
+          title: `Switch to ${p.name}?`,
+          body: `${others.map((o) => o.name).join(' and ')} will be paused, with its place and results kept.`,
+          action: 'Switch',
+          second: 'Use both',
+        })
+      : 'first';
+    if (choice) await activateProgramme(id, choice === 'first');
+  });
+  const again = run(async () => {
+    const names = (await db.programmes.toArray()).map((o) => o.name);
+    const next = programmeAgain(p, names, today);
+    await db.programmes.add(next);
+    nav(`/programme/${next.id}`);
+  });
+  const fill = async () => patch({ slots: slotsFromWeek(routines, p.weeks, !!(await getWeeks())) });
+  const toggleDeload = (week: number) => {
+    const weeks = p.deloadWeeks ?? [];
+    return patch({ deloadWeeks: weeks.includes(week) ? weeks.filter((w) => w !== week) : [...weeks, week].sort((a, b) => a - b) });
+  };
+
   const dated = isDated(p);
   const offset = daysBetween(p.startDate, today);
   const running = dated && offset >= 0 && offset < p.weeks * 7;
@@ -252,6 +279,7 @@ function ProgrammeView({ id }: { id: string }) {
     : finished
       ? 'Complete'
       : `Week ${upTo} of ${p.weeks}`;
+  const lightNow = !!thisWeek && !finished && isDeload(p, thisWeek);
   /** How a day is named: its date when the programme is dated, else its weekday. */
   const dayLabel = (d: Day): string => (dated ? niceDate(slotDate(p, d), today) : WEEKDAYS[d.day]);
   const activityFor = (s: ProgrammeSlot) =>
@@ -358,10 +386,33 @@ function ProgrammeView({ id }: { id: string }) {
                 />
               </Field>
             </div>
-            <label className="inline">
-              <input type="checkbox" checked={p.active} onChange={(e) => patch({ active: e.target.checked })} />
-              Active
-            </label>
+            <div className="field">
+              <span className="with-tip">
+                Deload weeks
+                <InfoTip
+                  label="What is a deload week?"
+                  text="An easier week to recover in: half the sets. Your usual weights and routines are back the week after. Every 4 to 8 weeks is common."
+                />
+              </span>
+              <div className="chips">
+                {Array.from({ length: p.weeks }, (_, i) => i + 1).map((w) => (
+                  <button key={w} type="button" className={`chip${isDeload(p, w) ? ' on' : ''}`} aria-pressed={isDeload(p, w)} aria-label={`Week ${w}`} onClick={() => void toggleDeload(w)}>
+                    {w}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {!!p.deloadWeeks?.length && (
+              <div className="field">
+                <span>Weight in those weeks</span>
+                <Chips
+                  options={DELOAD_LOADS}
+                  value={(p.deloadLoad ?? 100) as (typeof DELOAD_LOADS)[number]}
+                  onChange={(v) => v != null && void patch({ deloadLoad: v === 100 ? undefined : v })}
+                  label={(v) => (v === 100 ? 'As usual' : `${v}%`)}
+                />
+              </div>
+            )}
             <Field label="Notes">
               <textarea defaultValue={p.notes ?? ''} onBlur={(e) => patch({ notes: e.target.value.trim() || undefined })} />
             </Field>
@@ -380,13 +431,45 @@ function ProgrammeView({ id }: { id: string }) {
               <i style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%` }} />
             </div>
             <div className="spread sub">
-              <span>{weekLabel}</span>
+              <span>
+                {weekLabel}
+                {lightNow && ' · deload'}
+                {!p.active && progress.done > 0 && !finished && ' · paused'}
+              </span>
               <span>
                 {progress.done} of {progress.total} sessions
               </span>
             </div>
             {p.notes && <p className="prescription clamp">{p.notes}</p>}
+            {progress.total > 0 && (
+              <div className={workouts.length ? 'grid-2' : undefined}>
+                {workouts.length > 0 && (
+                  <Link className="btn" to={`/programme/${id}/results`}>
+                    Results
+                  </Link>
+                )}
+                {finished ? (
+                  <button className="btn" disabled={busy} onClick={() => void again()}>
+                    Run again
+                  </button>
+                ) : p.active ? (
+                  <button className="btn block" onClick={() => void pauseProgramme(id)}>
+                    Pause
+                  </button>
+                ) : (
+                  <button className="btn primary block" disabled={busy} onClick={() => void activate()}>
+                    {progress.done ? 'Pick up again' : 'Start this programme'}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
+        )}
+
+        {!p.slots.length && routines.some((r) => r.days?.length || r.daysB?.length) && (
+          <button className="btn primary block" onClick={() => void fill()}>
+            Fill all {p.weeks} weeks from my weekly plan
+          </button>
         )}
 
         <div className="cal">
@@ -438,6 +521,7 @@ function ProgrammeView({ id }: { id: string }) {
                   </button>
                 );
               })}
+              {isDeload(p, week) && <small className="cal-deload">Deload</small>}
             </div>
           ))}
         </div>
@@ -477,6 +561,7 @@ function ProgrammeView({ id }: { id: string }) {
                 </small>
                 <h2>{slot ? slot.title : 'Nothing planned'}</h2>
                 {targets && <span className="sub">{targets}</span>}
+                {slot && !slot.rest && !selDone && isDeload(p, sel.week) && <span className="sub">Deload: half the sets</span>}
               </div>
               <div className="acts">
                 {slot && (

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { db, SPACE_COLORS, uid, type Exercise, type Programme, type ProgrammeSlot, type Routine, type RoutineItem, type Setting, type Space, type TimerPreset, type Workout } from './db/schema';
 import { lastItemFor, slotKey } from './db/queries';
 import { withDay, withoutDay } from './lib/planning';
+import { deloadFor, lightItem } from './lib/deload';
 import { daysChange, daysIn, daysOn, letterOf, readWeeks, setLetter, WEEKS_KEY, type WeekLetter, type WeekStart } from './lib/weeks';
 import { isoDate, weekStart, weekdayIndex } from './lib/dates';
 import { builtInById, builtInFor, isBuiltIn } from './lib/library';
@@ -153,6 +154,8 @@ export async function startWorkout({ spaceId, routine, programme, slot, title, a
       .filter(Boolean)
       .join(' · ');
 
+    // In a programme's deload week the session's copy has half the work; the routine stays as it is.
+    const deload = programme && slot ? deloadFor(programme, slot.week) : undefined;
     const workout: Workout = {
       id: uid(),
       date: day,
@@ -161,6 +164,7 @@ export async function startWorkout({ spaceId, routine, programme, slot, title, a
       routineId: routine?.id,
       programmeId: programme?.id,
       slotKey: key,
+      ...(deload ? { deload } : {}),
       scheduleDay,
       title: slot?.title ?? routine?.name ?? (single && exercise?.name) ?? title ?? 'Session',
       activity:
@@ -176,7 +180,7 @@ export async function startWorkout({ spaceId, routine, programme, slot, title, a
       status: 'in_progress',
       // A single exercise is logged set by set, like an exercise added to an empty session.
       logStyle: routine?.logStyle ?? (single ? 'sets' : 'session'),
-      items: routine ? routine.items.map((i) => ({ ...i })) : single ? [single] : [],
+      items: routine ? routine.items.map((i) => (deload ? lightItem(i) : { ...i })) : single ? [single] : [],
       checked: [],
     };
     await db.workouts.add(workout);
@@ -274,9 +278,15 @@ export async function makeFullRoutine(id: string): Promise<void> {
   await db.routines.update(id, { single: undefined });
 }
 
-/** A new programme in a space, following weeks in order rather than calendar dates. Gives back its id. */
+/**
+ * A new programme in a space, following weeks in order rather than calendar dates. It is in use
+ * from the start unless another one is, which it then waits behind. Gives back its id.
+ */
 export async function newProgramme(spaceId: string): Promise<string> {
-  const p: Programme = { id: uid(), spaceId, name: 'New programme', startDate: isoDate(), weeks: 4, slots: [], active: true, dated: false };
+  const others = await db.programmes.toArray();
+  let name = 'New programme';
+  for (let n = 2; others.some((x) => x.name === name); n++) name = `New programme ${n}`;
+  const p: Programme = { id: uid(), spaceId, name, startDate: isoDate(), weeks: 8, slots: [], active: !others.some((x) => x.active), dated: false };
   await db.programmes.add(p);
   return p.id;
 }

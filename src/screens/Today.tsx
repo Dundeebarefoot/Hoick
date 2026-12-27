@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Exercise, type Routine, type RoutineItem, type Space } from '../db/schema';
 import { programmeDue, type WeekCell } from '../db/queries';
+import { isDeload } from '../lib/deload';
 import { dayMonth, parseIso, weekRangeLabel, weekStart, weekdayIndex, weekdayLong } from '../lib/dates';
 import { activityLabel, activityOf, knownActivity, type ActivityKey as Activity } from '../lib/activities';
 import { cardLine, nextUpIndex, oneOffs, sessionPath, todaysCells, weekStrip, type StripDay } from '../lib/today';
@@ -252,7 +253,7 @@ export default function Today() {
   const covered = new Set(due.map((d) => d.routine?.id));
   const cells = todaysCells(routines, workouts, today, weeks).filter((c) => c.state !== 'open' || !covered.has(c.routine.id));
   const extras = oneOffs(routines, workouts, today, weeks);
-  const strip = weekStrip(routines, workouts, weekStart(today), weeks);
+  const strip = weekStrip(routines, workouts, weekStart(today), weeks, programmes);
   // A fresh install: nothing planned and nothing ever logged.
   const firstRun = !routines.length && !workouts.length;
   // Routines, but none on any day: an empty Today is a step not taken yet, not a day of rest.
@@ -365,7 +366,7 @@ export default function Today() {
                   const w = await db.workouts.get(await startWorkout({ spaceId: p.spaceId, routine, programme: p, slot }));
                   if (w) nav(sessionPath(w));
                 }),
-              `${p.name} · week ${slot.week} of ${p.weeks}`,
+              `${p.name} · week ${slot.week} of ${p.weeks}${isDeload(p, slot.week) ? ' · deload' : ''}`,
             );
           })}
 

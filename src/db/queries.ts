@@ -82,6 +82,19 @@ export function programmeDue(p: Programme, workouts: Workout[], today: string): 
   return earlierWeekThisWeek ? undefined : slot;
 }
 
+/** The programme's own week that holds the calendar week starting `monday`: its sessions, and how each stands. */
+export function programmeWeek(p: Programme, workouts: Workout[], monday: string): { slot: ProgrammeSlot; date: string; workout?: Workout }[] {
+  if (!p.active) return [];
+  const mine = workouts.filter((w) => w.programmeId === p.id);
+  const closed = closedSlots(p, mine);
+  const row = (slot: ProgrammeSlot, date: string) => ({ slot, date, workout: closed.get(slotKey(slot)) });
+  if (isDated(p)) return trainingSlots(p).map((s) => row(s, slotDate(p, s))).filter((r) => inWeek(r.date, monday));
+  // Without dates: the week worked on in these days, else the next one with something to do.
+  const now = mine.filter((w) => w.slotKey && inWeek(w.date, monday)).map((w) => Number(w.slotKey!.split('-')[0]));
+  const week = now.length ? Math.max(...now) : nextSlot(p, mine)?.week;
+  return trainingSlots(p).filter((s) => s.week === week).map((s) => row(s, addDays(monday, s.day)));
+}
+
 export type CellState = 'open' | 'done' | 'skipped' | 'resume';
 
 /** One routine on one day of the week. */
@@ -191,7 +204,8 @@ export async function lastTime(
   const workouts = new Map<string, Workout>();
   for (const id of new Set(logged.map((r) => r.workoutId))) {
     const w = await db.workouts.get(id);
-    if (w?.status !== 'done') continue;
+    // A deload session was light on purpose, so the one before it is still the one to go by.
+    if (w?.status !== 'done' || w.deload) continue;
     workouts.set(id, w);
     // Earlier than the session being logged: an earlier day, or the same day and started first.
     if (before?.date && (w.date > before.date || (w.date === before.date && w.startedAt >= (before.startedAt ?? Infinity)))) continue;
@@ -245,7 +259,7 @@ export async function lastItemFor(db: AppDB, exerciseId: string): Promise<ItemTe
     return t;
   };
   const sessions = (await db.workouts.toArray())
-    .filter((w) => w.items.some((i) => i.exerciseId === exerciseId))
+    .filter((w) => !w.deload && w.items.some((i) => i.exerciseId === exerciseId))
     .sort((a, b) => b.date.localeCompare(a.date) || b.startedAt - a.startedAt);
   const fromSession = sessions[0]?.items.find((i) => i.exerciseId === exerciseId);
   if (fromSession) return pick(fromSession);

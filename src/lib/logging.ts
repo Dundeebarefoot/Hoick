@@ -306,11 +306,11 @@ const patchItem = async (workoutId: string, itemId: string, change: (i: RoutineI
 
 /**
  * The routine a change made in this session carries into. None when the session is finished
- * (correcting History never changes the plan), when the exercise was added only for today, or
+ * (correcting History never changes the plan), when it is a deload (its plan is halved), when the exercise was added only for today, or
  * when it was swapped only for today (the routine still has the other exercise in its place).
  */
 async function planOf(w: Workout | undefined, itemId: string): Promise<Routine | undefined> {
-  if (w?.status !== 'in_progress' || !w.routineId) return undefined;
+  if (w?.status !== 'in_progress' || !w.routineId || w.deload) return undefined;
   const item = w.items.find((i) => i.id === itemId);
   const r = await db.routines.get(w.routineId);
   return item && r?.items.some((i) => i.id === itemId && i.exerciseId === item.exerciseId) ? r : undefined;

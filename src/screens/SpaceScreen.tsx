@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, uid, type Programme, type Routine } from '../db/schema';
+import { db, uid, type Routine } from '../db/schema';
 import { checkLine } from '../lib/check';
 import { programmeProgress } from '../db/queries';
 import { isoDate, relativeDay } from '../lib/dates';
 import { weeksLabel } from '../lib/weeks';
-import { deleteSpace, getWeeks, startWorkout } from '../actions';
+import { deleteSpace, getWeeks, newProgramme, startWorkout } from '../actions';
 import { Icon, Page, SectionTitle, useBusy, useFeedback } from '../ui';
 import { SpaceForm } from './Spaces';
 import { activityOf } from '../lib/activities';
@@ -55,18 +55,7 @@ export default function SpaceScreen() {
   };
 
   const addProgramme = async () => {
-    const p: Programme = {
-      id: uid(),
-      spaceId: id,
-      name: 'New programme',
-      startDate: today,
-      weeks: 4,
-      slots: [],
-      active: true,
-      dated: false,
-    };
-    await db.programmes.add(p);
-    nav(`/programme/${p.id}`);
+    nav(`/programme/${await newProgramme(id)}`);
   };
 
   const remove = async () => {

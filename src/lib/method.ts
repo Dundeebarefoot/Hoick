@@ -379,6 +379,17 @@ export function stepCap(seconds: number, dir: 1 | -1): number {
   return Math.min(CAP_MAX, Math.max(5, s + dir * step));
 }
 
+/**
+ * How far one tap moves a length: 5 seconds up to 2 minutes, so a round of 1:20 can be set, then
+ * 15 seconds. Used by the format sheet and the Timer tab's EMOM.
+ */
+export const lengthStep = (seconds: number, dir: 1 | -1): number => (dir > 0 ? (seconds >= 120 ? 15 : 5) : seconds > 120 ? 15 : 5);
+
+/** A length one tap longer or shorter, never under `min` nor over 10 minutes. */
+export function stepLength(seconds: number, dir: 1 | -1, min = 5): number {
+  return Math.min(LENGTH_MAX, Math.max(min, seconds + dir * lengthStep(seconds, dir)));
+}
+
 /** How an exercise saves what is logged (see `savesAs`). */
 export type SavesAs = 'sets' | 'rounds' | 'total' | 'ladders';
 
@@ -429,6 +440,25 @@ export function timerMethod(
 ): ExerciseMethod | undefined {
   if (!preset || inGroup || formatOf(item) !== 'sets') return undefined;
   return formatFromTimer(preset);
+}
+
+/**
+ * The exercise as a tick-off session shows it. An attached EMOM (or a plain Intervals) timer
+ * becomes its format, so the label, the rounds and the timer all read one number. Where the plan
+ * and the timer disagree (11 sets, a timer of 10 rounds) the plan wins and the timer follows.
+ *
+ * Any other timer stays a saved timer, run as it is: an AMRAP, a countdown, an EMOM with no limit,
+ * and intervals with a warm-up, a cool-down or several sets, which a format would lose.
+ */
+export function tickOffPlan(item: RoutineItem, preset: Pick<TimerPreset, 'spec'> | undefined, inGroup: boolean): RoutineItem {
+  const m = timerMethod(item, preset, inGroup);
+  if (!m || !preset || m.kind === 'amrap') return item;
+  const s = preset.spec;
+  if (s.mode === 'intervals' && (s.warmup || s.cooldown || s.endWithRest || (s.sets ?? 1) > 1)) return item;
+  const planned = item.sets && item.sets > 1 ? Math.min(ROUNDS_MAX, item.sets) : m.rounds;
+  // A timed format has no sides of its own, so "each side" is kept in the words.
+  const reps = item.eachSide && item.reps && !/side/i.test(item.reps) ? `${item.reps} each side` : item.reps;
+  return asTimed({ ...item, reps }, { ...m, rounds: planned });
 }
 
 /**

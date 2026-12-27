@@ -22,6 +22,7 @@ import {
   isTimed,
   runLength,
   stepCap,
+  stepLength,
   type Format,
   asLadder,
   asSets,
@@ -59,22 +60,28 @@ function buildOf(reps: number[]): Build {
   return read !== 'custom' ? read : { shape: undefined, low: Math.min(...reps), high: Math.max(...reps) };
 }
 
-/**
- * A length one tap longer or shorter: 5 seconds at a time under a minute, 15 from a minute up, so
- * both 0:10 and 1:30 are a few taps away. Never under `min` nor over 10 minutes.
- */
-export function stepLength(seconds: number, dir: 1 | -1, min = 5): number {
-  const step = dir > 0 ? (seconds >= 60 ? 15 : 5) : seconds > 60 ? 15 : 5;
-  return Math.min(LENGTH_MAX, Math.max(min, seconds + dir * step));
-}
-
 /** A length for the sheet: "0:10", "1:00", or "none" for no rest. */
 const lengthText = (s: number) => (s > 0 ? formatSeconds(s) : 'none');
 
-/** The one line under the exercise's name: "Sets · 3 × 8 · rest 1:30 ⌄". Tapping it opens the sheet. */
-export function FormatPill({ item, rest, onOpen, disabled }: { item: RoutineItem; rest?: number; onOpen: () => void; disabled?: boolean }) {
+/**
+ * The one line under the exercise's name: "Sets · 3 × 8 · rest 1:30 ⌄". Tapping it opens the sheet.
+ * With `short`, only the format's name ("Sets ⌄"), for a screen that shows the target itself.
+ */
+export function FormatPill({
+  item,
+  rest,
+  short,
+  onOpen,
+  disabled,
+}: {
+  item: RoutineItem;
+  rest?: number;
+  short?: boolean;
+  onOpen: () => void;
+  disabled?: boolean;
+}) {
   // The rest shown is the one the screen uses, which in a superset may come from the group.
-  const label = formatLabel({ ...item, rest });
+  const label = short ? FORMAT_NAME[formatOf(item)] : formatLabel({ ...item, rest });
   return (
     <button type="button" className="format-pill" aria-label={disabled ? `Format: ${label}` : `Format: ${label}. Change`} disabled={disabled} onClick={onOpen}>
       <span>{label}</span>

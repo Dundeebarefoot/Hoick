@@ -9,7 +9,8 @@ import { execSync } from 'node:child_process';
 // WORKERS_CI_COMMIT_SHA; on this computer we ask git; with neither (no git installed) it says "dev".
 function buildCommit(): string {
   const published = process.env.GITHUB_SHA ?? process.env.WORKERS_CI_COMMIT_SHA;
-  if (published) return published.slice(0, 7);
+  // Cloudflare's first build gives a branch name here instead, so check it looks like a commit.
+  if (published && /^[0-9a-f]{7,}$/.test(published)) return published.slice(0, 7);
   try {
     return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() || 'dev';
   } catch {

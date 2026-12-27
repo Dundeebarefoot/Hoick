@@ -10,10 +10,11 @@ GitHub Pages. The repository was renamed from `training-log` to `Hoick` the
 same day, so the GitHub Pages copy moved to https://dundeebarefoot.github.io/Hoick/
 and links to /training-log/ no longer open. The database names and
 the mark inside backup files have not changed. The same tests run before
-either copy is published. To finish: connect this repository in the
-Cloudflare dashboard (README › Deploy), and allow the new address to use sync
-(README › Sync). Then install from the new address; a log does not move with
-it, so export a backup from the old copy first if you want to keep one.
+either copy is published. Live since 27
+December: it opens, works offline and can be installed (checked in a desktop
+browser, not on the phone). The new address is allowed to use sync; signing
+in there is not yet tried. A log does not move with the address, so export a
+backup from the old copy first if you want to keep one.
 
 ## 23 December 2026: Codex's review before version 1.0
 

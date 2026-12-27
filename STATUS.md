@@ -3,6 +3,29 @@
 Last updated 27 December 2026. Work happens on `further-development`;
 pushing it to `main` publishes the app (see `CLAUDE.md`).
 
+## 27 December 2026: review of the code and of a first use
+
+Fixed:
+
+- **An active programme's session is on Today** (`programmeDue`,
+  `src/db/queries.ts`), as the README always said; Today used to say "Rest
+  day". Without calendar dates a session waits for its weekday, stays until it
+  is done, and the next week begins on a Monday. Programme days are not yet on
+  the week strip or the Week page.
+- **Last time is in sight:** one line under each exercise in the session's
+  list, and on the exercise. Fewer sets or reps than planned say so in amber
+  ("short of 3 × 5", `src/lib/shortfall.ts`), there, in a finished session and
+  in the exercise's history. This replaces "only the name" (design review,
+  question 2).
+- **"Notes for next time"** now show the next time.
+- A double tap on Log no longer logs two sets, and a set that cannot be saved
+  says so.
+- A programme made shorter no longer counts the weeks past its end.
+- The exported log's date is the local one.
+
+Checked in a phone-sized browser, not on a phone. To try: finish an exercise
+a rep short, then open that routine again next time.
+
 ## 27 December 2026: ready for a new person
 
 - **First open:** Today lists what helps first: add to home screen, tick your

@@ -9,6 +9,12 @@ export function sortedSlots(p: Programme): ProgrammeSlot[] {
   return [...p.slots].sort((a, b) => a.week - b.week || a.day - b.day);
 }
 
+/**
+ * The sessions a programme asks for, in order: not rest days, nor days past its last week. Those
+ * stay stored when a programme is made shorter, so making it longer again brings them back.
+ */
+export const trainingSlots = (p: Programme): ProgrammeSlot[] => sortedSlots(p).filter((s) => !s.rest && s.week <= p.weeks);
+
 /** Calendar date a slot falls on. */
 export function slotDate(p: Programme, s: Pick<ProgrammeSlot, 'week' | 'day'>): string {
   return addDays(p.startDate, (s.week - 1) * 7 + s.day);
@@ -38,7 +44,7 @@ export function closedSlots(p: Programme, workouts: Workout[]): Map<string, Work
 /** First training slot (in order) that has not been done or skipped. Forgiving of missed days. */
 export function nextSlot(p: Programme, workouts: Workout[]): ProgrammeSlot | undefined {
   const closed = closedSlots(p, workouts);
-  return sortedSlots(p).find((s) => !s.rest && !closed.has(slotKey(s)));
+  return trainingSlots(p).find((s) => !closed.has(slotKey(s)));
 }
 
 /** Tied to calendar dates. Programmes from before the choice existed are. */
@@ -50,8 +56,30 @@ export const isDated = (p: Programme): boolean => p.dated !== false;
  * Once everything is closed it stays on the last week.
  */
 export function currentWeek(p: Programme, closed: Map<string, Workout>): number {
-  const open = sortedSlots(p).find((s) => !s.rest && s.week <= p.weeks && !closed.has(slotKey(s)));
-  return open ? open.week : Math.max(1, p.weeks);
+  const slots = trainingSlots(p);
+  const open = slots.find((s) => !closed.has(slotKey(s)));
+  if (open) return open.week;
+  return slots.length ? Math.max(1, p.weeks) : 1;
+}
+
+/**
+ * The programme's session to offer on Today, if there is one not yet started. With calendar dates it
+ * is that date's. Without, it is the next one still to do, once its weekday has come (so a missed
+ * Monday is still there on Tuesday); a week finished in this calendar week waits for Monday
+ * before the next one begins.
+ */
+export function programmeDue(p: Programme, workouts: Workout[], today: string): ProgrammeSlot | undefined {
+  if (!p.active) return undefined;
+  const mine = workouts.filter((w) => w.programmeId === p.id);
+  const slot = isDated(p) ? slotForDate(p, today) : nextSlot(p, mine);
+  if (!slot || slot.rest || closedSlots(p, mine).has(slotKey(slot))) return undefined;
+  // Already under way: it has its own card.
+  if (mine.some((w) => w.status === 'in_progress' && w.slotKey === slotKey(slot))) return undefined;
+  if (isDated(p)) return slot;
+  if (slot.day > weekdayIndex(today)) return undefined;
+  const monday = addDays(today, -weekdayIndex(today));
+  const earlierWeekThisWeek = mine.some((w) => w.slotKey && Number(w.slotKey.split('-')[0]) < slot.week && inWeek(w.date, monday));
+  return earlierWeekThisWeek ? undefined : slot;
 }
 
 export type CellState = 'open' | 'done' | 'skipped' | 'resume';
@@ -103,7 +131,7 @@ export function scheduleWeek(routines: Routine[], workouts: Workout[], monday: s
 
 export function programmeProgress(p: Programme, workouts: Workout[]): { done: number; total: number } {
   const closed = closedSlots(p, workouts);
-  const training = p.slots.filter((s) => !s.rest);
+  const training = trainingSlots(p);
   const done = training.filter((s) => closed.get(slotKey(s))?.status === 'done').length;
   return { done, total: training.length };
 }
@@ -116,6 +144,8 @@ export interface LastTime {
   method?: ExerciseMethod;
   /** The ladder it was done straight through as, if it was: its rungs and whether each side. */
   straight?: Pick<RoutineItem, 'rungs' | 'eachSide'>;
+  /** The plan it was done to that day, to say whether it fell short (`src/lib/shortfall.ts`). */
+  item?: RoutineItem;
 }
 
 /**
@@ -178,7 +208,8 @@ export async function lastTime(
   const sets = rows.filter((r) => r.workoutId === latest.workoutId).sort((a, b) => a.setNo - b.setNo);
   const method = methodIn(workouts.get(latest.workoutId), sets);
   const straight = straightIn(workouts.get(latest.workoutId), sets);
-  return { date: latest.date, workoutId: latest.workoutId, sets, ...(method ? { method } : {}), ...(straight ? { straight } : {}) };
+  const item = itemIn(workouts.get(latest.workoutId), sets);
+  return { date: latest.date, workoutId: latest.workoutId, sets, ...(method ? { method } : {}), ...(straight ? { straight } : {}), ...(item ? { item } : {}) };
 }
 
 /** The last different exercises logged, newest first. Ones since deleted are left out. */
@@ -220,6 +251,15 @@ export async function lastItemFor(db: AppDB, exerciseId: string): Promise<ItemTe
   if (fromSession) return pick(fromSession);
   const fromRoutine = (await db.routines.toArray()).flatMap((r) => r.items).find((i) => i.exerciseId === exerciseId);
   return fromRoutine ? pick(fromRoutine) : undefined;
+}
+
+/** The note left after the latest finished session of a routine before this one: "Notes for next time". */
+export async function lastNotes(db: AppDB, routineId: string, before?: Pick<Workout, 'id' | 'date' | 'startedAt'>): Promise<string | undefined> {
+  const earlier = (w: Workout) => !before || w.date < before.date || (w.date === before.date && w.startedAt < before.startedAt);
+  const last = (await db.workouts.where('routineId').equals(routineId).toArray())
+    .filter((w) => w.status === 'done' && w.id !== before?.id && earlier(w))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.startedAt - a.startedAt)[0];
+  return last?.notes;
 }
 
 /** What was done in a session, one line per exercise. */
@@ -452,6 +492,8 @@ export interface ExerciseSession {
   method?: ExerciseMethod;
   /** The ladder it was done straight through as in that session, if it was. */
   straight?: Pick<RoutineItem, 'rungs' | 'eachSide'>;
+  /** The plan it was done to that day, to say whether it fell short (`src/lib/shortfall.ts`). */
+  item?: RoutineItem;
 }
 
 /** Every finished session an exercise was logged in, newest first. */
@@ -476,6 +518,8 @@ export async function exerciseHistory(db: AppDB, exercise: Exercise): Promise<Ex
     if (method) s.method = method;
     const straight = straightIn(finished.get(s.workoutId), s.sets);
     if (straight) s.straight = straight;
+    const item = itemIn(finished.get(s.workoutId), s.sets);
+    if (item) s.item = item;
   });
   return out.sort((a, b) => b.date.localeCompare(a.date));
 }

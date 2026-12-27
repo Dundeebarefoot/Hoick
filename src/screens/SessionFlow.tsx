@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent, type React
 import { Link, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Exercise, type ExerciseMethod, type Routine, type RoutineItem, type SetEntry, type Side, type Space, type Workout } from '../db/schema';
-import { describeParts, formatSeconds, hasValue, lastTime, loadCount, loadNumber, repsNumber, targetMetres, targetSeconds } from '../db/queries';
+import { describeParts, formatSeconds, hasValue, lastNotes, lastTime, loadCount, methodIn, straightIn, type LastTime, loadNumber, repsNumber, targetMetres, targetSeconds } from '../db/queries';
 import { isoDate, niceDate } from '../lib/dates';
 import { countdownPhases } from '../lib/timer';
 import { expectedWeight, lastTimeSet } from '../lib/nextSet';
@@ -77,6 +77,7 @@ import { bodyText, shownAs } from '../lib/bodyweight';
 import { displayColour } from '../lib/colours';
 import { paperStyle } from '../lib/paper';
 import { whatFollows, type AfterSet } from '../lib/afterSet';
+import { shortOf } from '../lib/shortfall';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -246,6 +247,22 @@ function usePocket(active: boolean): { pocket: boolean; touched: () => void } {
   }, []);
   return { pocket: active && pocket, touched };
 }
+
+/** What was logged, and in amber what it fell short of: "60 kg × 5, 5, 3 · short of 3 × 5". */
+function Result({ exercise, was }: { exercise: Exercise; was: Pick<LastTime, 'sets' | 'method' | 'straight' | 'item'> }) {
+  const short = shortOf(was.item, exercise, was.sets);
+  return (
+    <>
+      {loggedLine(was.sets, shownAs(exercise), was.method, was.straight)}
+      {short && <span className="short"> · short of {short}</span>}
+    </>
+  );
+}
+
+/** A second tap on Log this soon after the first is a slip, not another set. */
+const DOUBLE_TAP_MS = 400;
+/** When a set was last logged. Outside the screen, since a superset moves to another exercise's. */
+let lastLogAt = 0;
 
 /**
  * Unlogged changes on each exercise screen, by session and exercise, while the app stays open.
@@ -449,7 +466,17 @@ export function FocusExercise({
   };
 
   const log = async () => {
-    if (!slot) return;
+    if (!slot || Date.now() - lastLogAt < DOUBLE_TAP_MS) return;
+    lastLogAt = Date.now();
+    try {
+      await logSlot(slot);
+    } catch {
+      // The phone refused the write (storage full, say). The numbers stay on screen to try again.
+      lastLogAt = 0;
+      toast('That did not save. Try again.');
+    }
+  };
+  const logSlot = async (slot: Slot) => {
     // An added weight alone is not a set: a body weight exercise needs its reps.
     if (!cols.some((c) => vals[c.key] != null && !(bw && c.key === 'weight'))) {
       toast('Enter a value first.');
@@ -534,7 +561,9 @@ export function FocusExercise({
       {last && (
         <div className="ex-last">
           <small>Last time, {niceDate(last.date)}</small>
-          <b>{loggedLine(last.sets, shown, last.method, last.straight)}</b>
+          <b>
+            <Result exercise={exercise} was={last} />
+          </b>
         </div>
       )}
       {/* Only from the same kind of ladder: one total a time through can't copy left and right
@@ -1119,6 +1148,13 @@ export function FocusExercise({
             </p>
           )}
 
+          {/* What there is to match or beat, with any miss. Its date is under ⓘ. */}
+          {current != null && last && (
+            <p className="last-line">
+              Last time <Result exercise={exercise} was={last} />
+            </p>
+          )}
+
           {current != null && sides.length > 1 && (
             <Chips
               className="two"
@@ -1169,7 +1205,7 @@ export function FocusExercise({
           <div className="all-done">
             <span className="bigcheck">{Icon.check}</span>
             <b>
-              All {rows} {ladder ? 'rungs' : timed ? 'rounds' : 'sets'} logged
+              {rows === 1 ? `${unit} logged` : `All ${rows} ${unit.toLowerCase()}s logged`}
             </b>
           </div>
         )}
@@ -1439,6 +1475,14 @@ export function RoutineList({
   const entriesFor = (i: RoutineItem) => sets.filter((s) => s.itemId === i.id);
   const nameOf = (i: RoutineItem) => exerciseById.get(i.exerciseId)?.name ?? 'Exercise';
   const live = !w || w.status === 'in_progress';
+  // While there is still something to do: each exercise's last time, and the note left for this one.
+  const routineId = w ? w.routineId : routine?.id;
+  const ids = live && (!w || w.logStyle === 'sets') ? [...new Set(items.map((i) => i.exerciseId))].join() : '';
+  const before = useLiveQuery(async () => {
+    const mine = w && { workoutId: w.id, date: w.date, startedAt: w.startedAt };
+    const last = await Promise.all(ids.split(',').filter(Boolean).map(async (id) => [id, await lastTime(db, id, mine)] as const));
+    return { last: new Map(last), notes: live && routineId ? await lastNotes(db, routineId, w) : undefined };
+  }, [ids, live, routineId, w?.id, w?.date, w?.startedAt]);
 
   const [ordering, setOrdering] = useState(false);
   const canOrder = items.length > 1 && !!(w || routine);
@@ -1528,15 +1572,33 @@ export function RoutineList({
     }
   };
 
-  // Only the name and its picture: sets, weights and last time are on the exercise's own screen
-  // (design review, question 2). A finished one is ticked; a day still to come cannot be opened.
+  // The name, its picture and one quiet line: what was logged in this session, else what was done
+  // last time, with any miss (the owner, 27 December 2026; before that, only the name).
+  // A finished one is ticked; a day still to come cannot be opened.
   const rowFor = (i: RoutineItem) => {
     const ex = exerciseById.get(i.exerciseId)!;
     const done = !!w && itemFinished(w, i, entriesFor(i));
+    const entries = entriesFor(i).filter(hasValue).sort((a, b) => a.setNo - b.setNo || (a.side ?? '').localeCompare(b.side ?? ''));
+    const last = before?.last.get(i.exerciseId);
+    // Still going, so not short of anything yet: its plan is left out until it is finished.
+    const today = entries.length && w ? { sets: entries, method: methodIn(w, entries), straight: straightIn(w, entries), item: done || !live ? i : undefined } : undefined;
     const body = (
       <>
         <span className="block-pic">{ExercisePicture[pictureOf(ex)]}</span>
-        <b className="grow">{ex.name}</b>
+        <span className="grow">
+          <b>{ex.name}</b>
+          {today ? (
+            <small>
+              <Result exercise={ex} was={today} />
+            </small>
+          ) : (
+            last && (
+              <small>
+                Last time <Result exercise={ex} was={last} />
+              </small>
+            )
+          )}
+        </span>
         {done ? <span className="block-mark">{Icon.check}</span> : !locked && Icon.chevRight}
       </>
     );
@@ -1592,6 +1654,13 @@ export function RoutineList({
       <div className="s-body top">
         <RestBar />
         <TimerBar />
+
+        {before?.notes && (
+          <p className="last-note">
+            <small>Note from last time</small>
+            {before.notes}
+          </p>
+        )}
 
         {!items.length && (w?.prescription ?? routine?.description) && <p className="prescription">{w?.prescription ?? routine?.description}</p>}
 

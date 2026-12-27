@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Exercise, type Routine, type RoutineItem, type Space } from '../db/schema';
-import type { WeekCell } from '../db/queries';
+import { programmeDue, type WeekCell } from '../db/queries';
 import { dayMonth, parseIso, weekRangeLabel, weekStart, weekdayIndex, weekdayLong } from '../lib/dates';
 import { activityLabel, activityOf, knownActivity, type ActivityKey as Activity } from '../lib/activities';
 import { cardLine, nextUpIndex, oneOffs, sessionPath, todaysCells, weekStrip, type StripDay } from '../lib/today';
@@ -233,7 +233,7 @@ export default function Today() {
 
   const data = useLiveQuery(async () => {
     const [spaces, routines, workouts, weeks] = await Promise.all([db.spaces.orderBy('order').toArray(), db.routines.toArray(), db.workouts.toArray(), getWeeks()]);
-    const [kit, programmes] = await Promise.all([getMyKit(), db.programmes.count()]);
+    const [kit, programmes] = await Promise.all([getMyKit(), db.programmes.toArray()]);
     return { spaces, routines, workouts, weeks, hasKit: kit !== undefined, programmes };
   }, []);
 
@@ -241,16 +241,25 @@ export default function Today() {
   const { spaces, routines, workouts, weeks, hasKit, programmes } = data;
   const spaceById = new Map(spaces.map((s) => [s.id, s]));
   const routineById = new Map(routines.map((r) => [r.id, r]));
-  const cells = todaysCells(routines, workouts, today, weeks);
+  // The active programmes' sessions for today that are not started yet. Once started, one is a
+  // session like any other and shows with those.
+  const due = programmes.flatMap((p) => {
+    const slot = programmeDue(p, workouts, today);
+    return slot ? [{ p, slot, routine: routineById.get(slot.routineId ?? '') }] : [];
+  });
+  // A routine both on the week and due from a programme is one thing to do: the programme's card
+  // stands for both, and doing it ticks both.
+  const covered = new Set(due.map((d) => d.routine?.id));
+  const cells = todaysCells(routines, workouts, today, weeks).filter((c) => c.state !== 'open' || !covered.has(c.routine.id));
   const extras = oneOffs(routines, workouts, today, weeks);
   const strip = weekStrip(routines, workouts, weekStart(today), weeks);
   // A fresh install: nothing planned and nothing ever logged.
   const firstRun = !routines.length && !workouts.length;
   // Routines, but none on any day: an empty Today is a step not taken yet, not a day of rest.
-  const noDays = routines.length > 0 && !programmes && !routines.some((r) => r.days?.length || r.daysB?.length);
+  const noDays = routines.length > 0 && !programmes.length && !routines.some((r) => r.days?.length || r.daysB?.length);
 
   // The next one to do is taped on: the session already going, else the first not started.
-  const taped = nextUpIndex([...cells.map((c) => c.state), ...extras.map((w) => (w.status === 'done' ? 'done' : 'resume'))]);
+  const taped = nextUpIndex([...cells.map((c) => c.state), ...due.map(() => 'open' as const), ...extras.map((w) => (w.status === 'done' ? 'done' : 'resume'))]);
 
   /**
    * One card, a post-it in its space's paper (docs/plans/warmer-look.md): the space and kind as
@@ -268,6 +277,8 @@ export default function Today() {
     isTaped: boolean,
     label: string,
     go?: () => void,
+    /** Said instead of the usual line about its exercises. */
+    line?: string,
   ) => (
     <Link
       key={key}
@@ -280,7 +291,7 @@ export default function Today() {
       <span className="tc-text">
         <span className="postit-tag">{space ? `${space.name} · ${activityLabel(a)}` : activityLabel(a)}</span>
         <b className="postit-title">{name}</b>
-        <span className="postit-line">{cardLine(items, state)}</span>
+        <span className="postit-line">{line ?? cardLine(items, state)}</span>
       </span>
       <CardMark state={state} />
     </Link>
@@ -335,13 +346,36 @@ export default function Today() {
             );
           })}
 
+          {/* An active programme's session for today: the tap starts it. */}
+          {due.map(({ p, slot, routine }, i) => {
+            const space = spaceById.get(p.spaceId);
+            const a = activityOf(slot, routine, { programme: p.name, space: space?.name });
+            return card(
+              `${p.id}:${slot.week}-${slot.day}`,
+              `/programme/${p.id}`,
+              slot.title,
+              a,
+              'open',
+              space,
+              routine?.items ?? [],
+              cells.length + i === taped,
+              `${slot.title}, ${p.name}, week ${slot.week} of ${p.weeks}`,
+              () =>
+                void startOnce(async () => {
+                  const w = await db.workouts.get(await startWorkout({ spaceId: p.spaceId, routine, programme: p, slot }));
+                  if (w) nav(sessionPath(w));
+                }),
+              `${p.name} · week ${slot.week} of ${p.weeks}`,
+            );
+          })}
+
           {/* Today's one-offs look the same; a run still being recorded opens its recording. */}
           {extras.map((w, i) => {
             const space = spaceById.get(w.spaceId);
             const a = knownActivity(w.activity) ?? activityOf({ title: w.title }, routineById.get(w.routineId ?? ''), { space: space?.name });
             const state = w.status === 'done' ? 'done' : 'resume';
             const to = recording?.workoutId === w.id ? `/track/${w.id}` : sessionPath(w);
-            return card(w.id, to, w.title, a, state, space, w.items, cells.length + i === taped, `One-off: ${w.title}, ${activityLabel(a)}${STATE_WORD[state]}`);
+            return card(w.id, to, w.title, a, state, space, w.items, cells.length + due.length + i === taped, `One-off: ${w.title}, ${activityLabel(a)}${STATE_WORD[state]}`);
           })}
 
           {/* On a fresh install the rest panel offers the first session instead. */}
@@ -349,6 +383,7 @@ export default function Today() {
             <FirstSteps hasKit={hasKit} onSingle={() => setAdding('single')} />
           ) : (
             !cells.length &&
+            !due.length &&
             !extras.length &&
             (noDays ? (
               <Link to="/plan" className="today-rest first">

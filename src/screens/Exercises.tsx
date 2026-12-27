@@ -13,6 +13,7 @@ import {
 import { niceDate } from '../lib/dates';
 import { buildExerciseContext } from '../lib/claude';
 import { loggedLine } from '../lib/method';
+import { shortOf } from '../lib/shortfall';
 import { getMyKit, ownExercise, useAskClaude, useHasClaude } from '../actions';
 import { builtInById, builtInFor, findExercises, isBuiltIn, isFiltering, wholeLibrary, worksOf } from '../lib/library';
 import { MUSCLE_KEYS, muscleLabel, muscleList } from '../lib/muscles';
@@ -572,6 +573,7 @@ export function ExerciseDetail() {
               <div className="title">{loggedLine(h.sets, shownAs(e), h.method, h.straight)}</div>
               <div className="sub">
                 {niceDate(h.date)}
+                {shortOf(h.item, e, h.sets) && <span className="short"> · short of {shortOf(h.item, e, h.sets)}</span>}
                 {e.parts?.length && totalRounds(h.sets) ? ` · ${complexTotals(e.parts, totalRounds(h.sets))}` : ''}
               </div>
             </div>

@@ -1,7 +1,7 @@
 import type { AppDB, Exercise, Workout } from '../db/schema';
 import { complexTotals, exerciseHistory, methodIn, straightIn, totalRounds } from '../db/queries';
 import { checkLine } from './check';
-import { niceDate } from './dates';
+import { isoDate, niceDate } from './dates';
 import { shownAs } from './bodyweight';
 import { loggedLine } from './method';
 
@@ -92,7 +92,7 @@ export async function buildLogMarkdown(db: AppDB, sinceIso?: string): Promise<st
   const workouts = (await db.workouts.toArray())
     .filter((w) => w.status !== 'in_progress' && (!sinceIso || w.date >= sinceIso))
     .sort((a, b) => b.date.localeCompare(a.date) || b.startedAt - a.startedAt);
-  const out = ['# Training log', '', `Exported ${niceDate(new Date().toISOString().slice(0, 10))}. Weights in kg.`, ''];
+  const out = ['# Training log', '', `Exported ${niceDate(isoDate())}. Weights in kg.`, ''];
   if (!workouts.length) out.push('No sessions logged yet.');
   for (const w of workouts) {
     const lines = await workoutLines(db, w);

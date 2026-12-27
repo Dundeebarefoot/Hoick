@@ -5524,6 +5524,40 @@ a.today-rest {
   flex: 1;
 }
 
+/* What was logged, now or last time, under an exercise's name. */
+.ex-row .grow small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-weight: 400;
+}
+
+.ex-row .grow {
+  padding: 6px 0;
+}
+
+/* Fewer sets or reps than planned. */
+.short {
+  color: var(--warn-ink);
+}
+
+/* On the exercise's own note: what there is to match or beat. */
+.last-line {
+  margin: 0;
+  font-size: var(--text-small);
+}
+
+/* The note left at the end of the last session. */
+.last-note {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.last-note small {
+  display: block;
+  color: var(--muted);
+}
+
 .ex-row .chev {
   display: flex;
   color: var(--faint);

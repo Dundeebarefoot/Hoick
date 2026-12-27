@@ -6,7 +6,9 @@ pushing it to `main` publishes the app (see `CLAUDE.md`).
 ## 27 December 2026: moving to Cloudflare
 
 The app is set up to publish to https://hoick.lowroot.workers.dev as well as
-the old GitHub Pages address, which stays up for now. The database names and
+GitHub Pages. The repository was renamed from `training-log` to `Hoick` the
+same day, so the GitHub Pages copy moved to https://dundeebarefoot.github.io/Hoick/
+and links to /training-log/ no longer open. The database names and
 the mark inside backup files have not changed. The same tests run before
 either copy is published. To finish: connect this repository in the
 Cloudflare dashboard (README › Deploy), and allow the new address to use sync

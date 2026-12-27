@@ -70,7 +70,7 @@ Many of the small drawings in `src/icons.tsx` come from [Tabler Icons](https://t
 Pushing to `main` publishes to two addresses:
 
 - **Cloudflare**, https://hoick.lowroot.workers.dev, the one to install from. Progress is in the [Cloudflare dashboard](https://dash.cloudflare.com) under **Workers & Pages**. Set up once: **Create application › From Git repository**, pick this repository, name the project `hoick`, build command `npm run build`, deploy command `npx wrangler deploy`. `wrangler.jsonc` says which folder to publish, and runs the tests first.
-- **GitHub Pages**, https://dundeebarefoot.github.io/training-log/, the old address, through `.github/workflows/deploy.yml`.
+- **GitHub Pages**, https://dundeebarefoot.github.io/Hoick/, a second copy, through `.github/workflows/deploy.yml`.
 
 A log belongs to the address it was made on. To move one, use Settings → Export backup on the old copy and restore it on the new one. Each address must also be allowed to use sync (above).
 

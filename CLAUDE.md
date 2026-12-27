@@ -28,8 +28,8 @@ briefly in plain English, and keep the code simple and well commented.
   again). Lists that grow (saved timers, routines) are a place you open,
   not something spread above the main choices.
 - **Pushing to `main` publishes.** `.github/workflows/deploy.yml` runs
-  `npm test`, then `npm run build`, then publishes to GitHub Pages (the old
-  address). Cloudflare builds the same push and publishes it to
+  `npm test`, then `npm run build`, then publishes to GitHub Pages (a
+  second copy). Cloudflare builds the same push and publishes it to
   https://hoick.lowroot.workers.dev, the address to install from; the `name`
   in `wrangler.jsonc` must match the project in the Cloudflare dashboard. Do
   feature work on a branch. A failing test stops both publishes.
@@ -66,7 +66,8 @@ briefly in plain English, and keep the code simple and well commented.
   - add a new table to `TABLES` at the bottom of the file, or backup, restore
     and the tests that clear the database will miss it.
 - **The app was called Training Log until December 2026.** Only names people
-  see say Hoick. The old GitHub Pages address, the databases (`training-log`,
+  see say Hoick, and the GitHub repository (renamed from `training-log` on
+  27 December 2026). The databases (`training-log`,
   `training-log-restore-point`) and the `app` mark inside backup files keep
   the old name: changing any of them would cut people off from their logs.
 - **Offline first.** Everything works with no connection. Nothing leaves the

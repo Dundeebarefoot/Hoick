@@ -6,6 +6,8 @@ import { guessActivity, guessSpaceIcon, type ActivityKey, type ExercisePictureKe
 import type { EquipmentKey } from '../lib/equipment';
 import type { Movement } from '../lib/movement';
 import type { Muscle } from '../lib/muscles';
+import type { CheckArea } from '../lib/check';
+import { privateSetting, privateTimer, privateTimerLink } from './privateIds';
 import { DEFAULT_TIMERS, type TimerSpec } from '../lib/timer';
 
 /** How an exercise is measured, which decides the inputs shown when logging a set. */
@@ -221,7 +223,10 @@ export interface Workout {
   status: WorkoutStatus;
   minutes?: number;
   rpe?: number;
+  /** The answer to "How is your back?", or whichever part is chosen in Settings (`src/lib/check.ts`). */
   backResponse?: string;
+  /** The part `backResponse` is about. Optional, not indexed: without it, the back, the only one there was. */
+  checkArea?: CheckArea;
   notes?: string;
   /** Routine item ids finished: ticked off in a session-style workout, or "Finish exercise" in a set-by-set one. */
   checked?: string[];
@@ -324,7 +329,8 @@ export interface Note {
 }
 
 export interface Setting {
-  key: string;
+  /** Always starts with "#", so each person's own is kept apart in a shared sync database (`privateIds.ts`). */
+  key: `#${string}`;
   value: unknown;
 }
 
@@ -336,7 +342,7 @@ export class AppDB extends Dexie {
   workouts!: Table<Workout, string>;
   sets!: Table<SetEntry, string>;
   notes!: Table<Note, string>;
-  settings!: Table<Setting, string>;
+  settings!: Table<Setting, Setting['key']>;
   timers!: Table<TimerPreset, string>;
   passes!: Table<Pass, string>;
   tracks!: Table<Track, string>;
@@ -399,6 +405,22 @@ export class AppDB extends Dexie {
           .modify((r) => {
             r.activity ??= guessActivity(r.name, spaceName.get(r.spaceId));
           });
+      });
+    // Settings and the starter timers get ids a sync database keeps apart for each person
+    // (`privateIds.ts`). Nothing else changes.
+    this.version(4)
+      .stores({})
+      .upgrade(async (tx) => {
+        const settings = tx.table<Setting>('settings');
+        const old = await settings.toArray();
+        await settings.clear();
+        await settings.bulkPut(old.map(privateSetting));
+        const timers = tx.table<TimerPreset>('timers');
+        const presets = await timers.toArray();
+        await timers.clear();
+        await timers.bulkPut(presets.map(privateTimer));
+        const exercises = tx.table<Exercise>('exercises');
+        await exercises.bulkPut((await exercises.toArray()).filter((e) => e.timerId).map(privateTimerLink));
       });
     // A brand-new database skips upgrades, so it gets the starter timers here.
     this.on('populate', (tx) => {

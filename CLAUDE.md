@@ -63,6 +63,9 @@ briefly in plain English, and keep the code simple and well commented.
     and upgrades it, as `src/db/v2.test.ts` and `src/db/v3.test.ts` do;
   - a brand-new database skips upgrades, so anything an upgrade adds as
     starting data also goes in the `populate` handler;
+  - an id that is the same for everybody (a setting's key, a starter timer)
+    starts with `#`, or two people's would clash in a shared sync database
+    (`src/db/privateIds.ts`);
   - add a new table to `TABLES` at the bottom of the file, or backup, restore
     and the tests that clear the database will miss it.
 - **The app was called Training Log until December 2026.** Only names people

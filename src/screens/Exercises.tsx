@@ -13,7 +13,7 @@ import {
 import { niceDate } from '../lib/dates';
 import { buildExerciseContext } from '../lib/claude';
 import { loggedLine } from '../lib/method';
-import { getMyKit, ownExercise, useAskClaude } from '../actions';
+import { getMyKit, ownExercise, useAskClaude, useHasClaude } from '../actions';
 import { builtInById, builtInFor, findExercises, isBuiltIn, isFiltering, wholeLibrary, worksOf } from '../lib/library';
 import { MUSCLE_KEYS, muscleLabel, muscleList } from '../lib/muscles';
 import { ExerciseFilter, ExerciseRows, KitLine, SomeRows, useFilter } from './ExerciseFilter';
@@ -428,6 +428,7 @@ export function ExerciseDetail() {
   const nav = useNavigate();
   const { confirm } = useFeedback();
   const ask = useAskClaude();
+  const hasClaude = useHasClaude();
   const [editing, setEditing] = useState(() => new URLSearchParams(window.location.hash.split('?')[1]).has('edit'));
 
   const data = useLiveQuery(async () => {
@@ -555,9 +556,11 @@ export function ExerciseDetail() {
 
       <VideoButton exercise={e} />
 
-      <button className="btn" onClick={() => ask(() => buildExerciseContext(db, e))}>
-        Ask Claude about this
-      </button>
+      {hasClaude && (
+        <button className="btn" onClick={() => ask(() => buildExerciseContext(db, e))}>
+          Ask Claude about this
+        </button>
+      )}
 
       <ProgressCard key={shownAs(e)} sessions={history} measure={shownAs(e)} bodyWeight={bodyWeight} />
 

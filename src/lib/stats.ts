@@ -184,7 +184,7 @@ export const METRIC_UNIT: Record<Metric, string> = {
 };
 
 /** The Setting row holding your body weight, in kg. */
-export const BODY_WEIGHT_KEY = 'body-weight';
+export const BODY_WEIGHT_KEY = '#body-weight';
 
 /** What a metric needs beyond the sets themselves. */
 export interface MetricContext {

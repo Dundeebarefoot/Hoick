@@ -337,12 +337,12 @@ export function adjustRounds(
 
 /** The timers a new install starts with. Fixed ids, so two devices never end up with doubles. */
 export const DEFAULT_TIMERS: TimerPreset[] = [
-  { id: 'preset-rest-90', name: 'Rest 1:30', spec: { mode: 'countdown', seconds: 90 } },
-  { id: 'preset-tabata', name: 'Tabata', spec: { mode: 'intervals', work: 20, rest: 10, rounds: 8 } },
-  { id: 'preset-emom-10', name: 'EMOM 10', spec: { mode: 'emom', every: 60, rounds: 10 } },
-  { id: 'preset-amrap-10', name: 'AMRAP 10 min', spec: { mode: 'amrap', seconds: 600 } },
+  { id: '#preset-rest-90', name: 'Rest 1:30', spec: { mode: 'countdown', seconds: 90 } },
+  { id: '#preset-tabata', name: 'Tabata', spec: { mode: 'intervals', work: 20, rest: 10, rounds: 8 } },
+  { id: '#preset-emom-10', name: 'EMOM 10', spec: { mode: 'emom', every: 60, rounds: 10 } },
+  { id: '#preset-amrap-10', name: 'AMRAP 10 min', spec: { mode: 'amrap', seconds: 600 } },
   {
-    id: 'preset-norwegian-4x4',
+    id: '#preset-norwegian-4x4',
     name: 'Norwegian 4×4',
     spec: { mode: 'intervals', warmup: 600, work: 240, rest: 180, rounds: 4, cooldown: 300 },
   },

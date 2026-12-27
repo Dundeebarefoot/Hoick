@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useNavigate } from 'react-router-dom';
-import { db, SPACE_COLORS, uid, type Exercise, type Programme, type ProgrammeSlot, type Routine, type RoutineItem, type Space, type TimerPreset, type Workout } from './db/schema';
+import { db, SPACE_COLORS, uid, type Exercise, type Programme, type ProgrammeSlot, type Routine, type RoutineItem, type Setting, type Space, type TimerPreset, type Workout } from './db/schema';
 import { lastItemFor, slotKey } from './db/queries';
 import { withDay, withoutDay } from './lib/planning';
 import { daysChange, daysIn, daysOn, letterOf, readWeeks, setLetter, WEEKS_KEY, type WeekLetter, type WeekStart } from './lib/weeks';
@@ -9,18 +10,19 @@ import { builtInById, builtInFor, isBuiltIn } from './lib/library';
 import type { Classic } from './data/routines';
 import { MY_KIT_KEY, readMyKit, type EquipmentKey } from './lib/equipment';
 import { activityOf, type ActivityKey } from './lib/activities';
+import { checkArea, CHECK_KEY, type CheckArea } from './lib/check';
 import type { TimerSpec } from './lib/timer';
 import { CLAUDE_URL_KEY, copyText, normaliseClaudeUrl } from './lib/claude';
 import { useFeedback } from './ui';
 
-export async function getSetting<T>(key: string): Promise<T | undefined> {
+export async function getSetting<T>(key: Setting['key']): Promise<T | undefined> {
   return (await db.settings.get(key))?.value as T | undefined;
 }
 
 /** The kit you have, from your profile. Undefined until you choose it. */
 export const getMyKit = async (): Promise<EquipmentKey[] | undefined> => readMyKit(await getSetting(MY_KIT_KEY));
 
-export async function setSetting(key: string, value: unknown): Promise<void> {
+export async function setSetting(key: Setting['key'], value: unknown): Promise<void> {
   await db.settings.put({ key, value });
 }
 
@@ -315,6 +317,16 @@ export async function deleteSpace(id: string): Promise<void> {
     await db.programmes.where('spaceId').equals(id).delete();
     await db.spaces.delete(id);
   });
+}
+
+/** What to ask about at the end of a session, if anything (`src/lib/check.ts`). */
+export function useCheckArea(): CheckArea | undefined {
+  return useLiveQuery(async () => checkArea(await getSetting(CHECK_KEY), await db.workouts.filter((w) => !!w.backResponse).limit(1).toArray()), []);
+}
+
+/** Whether a Claude Project is linked. Until then "Ask Claude" is left off the screens; Settings has the link. */
+export function useHasClaude(): boolean {
+  return !!useLiveQuery(() => getSetting<string>(CLAUDE_URL_KEY), []);
 }
 
 /**

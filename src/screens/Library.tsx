@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, uid, type Note, type NoteKind } from '../db/schema';
-import { getMyKit, useAskClaude } from '../actions';
+import { getMyKit, useAskClaude, useHasClaude } from '../actions';
 import { missingFrom } from '../lib/equipment';
 import { wholeLibrary } from '../lib/library';
 import { Field, Icon, Note as InfoNote, Page, SectionTitle, Sheet, useFeedback } from '../ui';
@@ -101,6 +101,7 @@ export function Library() {
   }, []);
   const [adding, setAdding] = useState<NoteKind>();
   const ask = useAskClaude();
+  const hasClaude = useHasClaude();
   if (!notes) return null;
   const mine = notes.filter((n) => n.kind === 'note');
   const books = notes.filter((n) => n.kind === 'book');
@@ -122,14 +123,16 @@ export function Library() {
           </div>
           {Icon.chevRight}
         </Link>
-        <button className="row" onClick={() => ask(() => 'My question: ')}>
-          {Icon.library}
-          <div className="grow">
-            <div className="title">Ask Claude</div>
-            <div className="sub">Opens your Claude Project</div>
-          </div>
-          {Icon.chevRight}
-        </button>
+        {hasClaude && (
+          <button className="row" onClick={() => ask(() => 'My question: ')}>
+            {Icon.library}
+            <div className="grow">
+              <div className="title">Ask Claude</div>
+              <div className="sub">Opens your Claude Project</div>
+            </div>
+            {Icon.chevRight}
+          </button>
+        )}
       </div>
 
       {/* An empty section is a note saying what goes there, not an empty card (design review step 5). */}
@@ -149,24 +152,29 @@ export function Library() {
         <InfoNote>Protocols and reminders to keep to hand.</InfoNote>
       )}
 
-      <SectionTitle action={<button onClick={() => setAdding('book')}>+ Add</button>}>Books and resources</SectionTitle>
-      {books.length > 0 && (
-        <div className="card flush">
-          {books.map((n) => (
-            <Link key={n.id} to={`/note/${n.id}`} className="row">
-              <div className="grow">
-                <div className="title">{n.title}</div>
-                {n.author && <div className="sub">{n.author}</div>}
-              </div>
-              {Icon.chevRight}
-            </Link>
-          ))}
-        </div>
+      {/* Books to ask Claude about: only of use with a Claude Project linked. */}
+      {(hasClaude || books.length > 0) && (
+        <>
+          <SectionTitle action={<button onClick={() => setAdding('book')}>+ Add</button>}>Books and resources</SectionTitle>
+          {books.length > 0 && (
+            <div className="card flush">
+              {books.map((n) => (
+                <Link key={n.id} to={`/note/${n.id}`} className="row">
+                  <div className="grow">
+                    <div className="title">{n.title}</div>
+                    {n.author && <div className="sub">{n.author}</div>}
+                  </div>
+                  {Icon.chevRight}
+                </Link>
+              ))}
+            </div>
+          )}
+          <InfoNote icon={Icon.info}>
+            {books.length ? '' : 'List books from your Claude Project to ask about them here. '}
+            The books live in your Claude Project, not in this app.
+          </InfoNote>
+        </>
       )}
-      <InfoNote icon={Icon.info}>
-        {books.length ? '' : 'List books from your Claude Project to ask about them here. '}
-        The books live in your Claude Project, not in this app.
-      </InfoNote>
 
       {adding && <NoteForm kind={adding} onClose={() => setAdding(undefined)} />}
     </Page>
@@ -178,6 +186,7 @@ export function NoteScreen() {
   const nav = useNavigate();
   const { confirm } = useFeedback();
   const ask = useAskClaude();
+  const hasClaude = useHasClaude();
   const note = useLiveQuery(async () => (await db.notes.get(id)) ?? null, [id]);
   const [editing, setEditing] = useState(false);
   if (note === undefined) return null;
@@ -214,9 +223,11 @@ export function NoteScreen() {
       {note.author && <p className="muted">{note.author}</p>}
       {/* The note's text, as a note: information to read, not an action. */}
       {note.body.trim() && <div className="note note-body">{renderBody(note.body)}</div>}
-      <button className="btn primary" onClick={() => ask(() => context)}>
-        Ask Claude about this
-      </button>
+      {hasClaude && (
+        <button className="btn primary" onClick={() => ask(() => context)}>
+          Ask Claude about this
+        </button>
+      )}
       <button className="btn ghost danger" onClick={remove}>
         Delete
       </button>

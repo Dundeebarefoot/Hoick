@@ -200,7 +200,7 @@ describe('merging a session changed since the backup', () => {
 describe('undoing a restore', () => {
   it('brings back the exact earlier data, then forgets the restore point', async () => {
     const db = await filled();
-    await db.settings.put({ key: 'distanceUnit', value: 'mi' });
+    await db.settings.put({ key: '#distanceUnit', value: 'mi' });
     const before = await exportBackup(db);
 
     await importBackup(db, file({ workouts: [workout('w9')], settings: [] }), 'replace');

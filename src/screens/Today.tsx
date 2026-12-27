@@ -8,8 +8,9 @@ import { activityLabel, activityOf, knownActivity, type ActivityKey as Activity 
 import { cardLine, nextUpIndex, oneOffs, sessionPath, todaysCells, weekStrip, type StripDay } from '../lib/today';
 import { weekTitle } from '../lib/weeks';
 import { routinesBySpace } from '../lib/routinesBySpace';
-import { getWeeks, startWorkout } from '../actions';
+import { getMyKit, getWeeks, startWorkout } from '../actions';
 import { useToday } from '../useToday';
+import { InstallRow, installIcon } from '../install';
 import { useTrack } from '../trackContext';
 import { ActivityIcon } from '../icons';
 import { Icon, Sheet, useBusy } from '../ui';
@@ -24,12 +25,12 @@ const STATE_WORD: Record<WeekCell['state'], string> = { open: '', done: ', done'
 /**
  * The "+" sheet: everything off the schedule. A single exercise, or any routine (its space first), run once; neither
  * touches the routine or the weekly schedule (that is Plan's job),
- * and a routine on today's schedule counts for today's card (`startWorkout`). Then the gym pass
+ * `single` opens straight at choosing an exercise, as the first steps do. And a routine on today's schedule counts for today's card (`startWorkout`). Then the gym pass
  * and tracking a route. A space's own page is at the end of its routines.
  */
-function OneOffSheet({ spaces, routines, onClose }: { spaces: Space[]; routines: Routine[]; onClose: () => void }) {
+function OneOffSheet({ spaces, routines, single = false, onClose }: { spaces: Space[]; routines: Routine[]; single?: boolean; onClose: () => void }) {
   const nav = useNavigate();
-  const [picking, setPicking] = useState(false);
+  const [picking, setPicking] = useState(single);
   // The space whose routines are showing, once one is tapped.
   const [openId, setOpenId] = useState<string>();
   const groups = routinesBySpace(spaces, routines);
@@ -51,7 +52,7 @@ function OneOffSheet({ spaces, routines, onClose }: { spaces: Space[]; routines:
   });
 
   // Choosing the exercise takes the sheet's place; closing it comes back to this sheet.
-  if (picking) return <ExercisePicker title="Single exercise" onClose={() => setPicking(false)} onPick={(e) => void goSingle(e)} />;
+  if (picking) return <ExercisePicker title="Single exercise" onClose={() => (single ? onClose() : setPicking(false))} onPick={(e) => void goSingle(e)} />;
 
   const choose = (
     <RoutinesBySpace
@@ -124,6 +125,57 @@ function OneOffSheet({ spaces, routines, onClose }: { spaces: Space[]; routines:
 }
 
 
+/**
+ * A fresh install: the few things worth doing first, in the order they help. Each is optional, and
+ * the whole list goes once there is a routine or a session.
+ */
+function FirstSteps({ hasKit, onSingle }: { hasKit: boolean; onSingle: () => void }) {
+  return (
+    <>
+      <div className="card flush">
+        <InstallRow>
+          {(tap) => (
+            <button type="button" className="row" onClick={tap}>
+              {installIcon}
+              <div className="grow">
+                <div className="title">Add to home screen</div>
+                <div className="sub">Opens like an app, with no signal too</div>
+              </div>
+              {Icon.chevRight}
+            </button>
+          )}
+        </InstallRow>
+        <Link to="/profile" className="row">
+          {Icon.exercises}
+          <div className="grow">
+            <div className="title">Tick the kit you have</div>
+            <div className="sub">Hides exercises you can’t do</div>
+          </div>
+          {hasKit ? Icon.check : Icon.chevRight}
+        </Link>
+        <Link to="/classics" className="row">
+          {Icon.plan}
+          <div className="grow">
+            <div className="title">Choose a routine</div>
+            <div className="sub">Yours to change</div>
+          </div>
+          {Icon.chevRight}
+        </Link>
+        <button type="button" className="row" onClick={onSingle}>
+          {Icon.plus}
+          <div className="grow">
+            <div className="title">Or log one exercise</div>
+          </div>
+          {Icon.chevRight}
+        </button>
+      </div>
+      <Link to="/settings" className="quiet-link">
+        Restore a backup
+      </Link>
+    </>
+  );
+}
+
 const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 /**
@@ -173,7 +225,7 @@ export default function Today() {
   // On the phone Settings lives under More; on a wide window it stays here.
   const wide = useWide();
   const { recording } = useTrack();
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<'any' | 'single'>();
   const nav = useNavigate();
   // One session per tap on a one-exercise card, however fast the taps.
   const { run } = useBusy();
@@ -181,11 +233,12 @@ export default function Today() {
 
   const data = useLiveQuery(async () => {
     const [spaces, routines, workouts, weeks] = await Promise.all([db.spaces.orderBy('order').toArray(), db.routines.toArray(), db.workouts.toArray(), getWeeks()]);
-    return { spaces, routines, workouts, weeks };
+    const [kit, programmes] = await Promise.all([getMyKit(), db.programmes.count()]);
+    return { spaces, routines, workouts, weeks, hasKit: kit !== undefined, programmes };
   }, []);
 
   if (!data) return null;
-  const { spaces, routines, workouts, weeks } = data;
+  const { spaces, routines, workouts, weeks, hasKit, programmes } = data;
   const spaceById = new Map(spaces.map((s) => [s.id, s]));
   const routineById = new Map(routines.map((r) => [r.id, r]));
   const cells = todaysCells(routines, workouts, today, weeks);
@@ -193,6 +246,8 @@ export default function Today() {
   const strip = weekStrip(routines, workouts, weekStart(today), weeks);
   // A fresh install: nothing planned and nothing ever logged.
   const firstRun = !routines.length && !workouts.length;
+  // Routines, but none on any day: an empty Today is a step not taken yet, not a day of rest.
+  const noDays = routines.length > 0 && !programmes && !routines.some((r) => r.days?.length || r.daysB?.length);
 
   // The next one to do is taped on: the session already going, else the first not started.
   const taped = nextUpIndex([...cells.map((c) => c.state), ...extras.map((w) => (w.status === 'done' ? 'done' : 'resume'))]);
@@ -291,29 +346,32 @@ export default function Today() {
 
           {/* On a fresh install the rest panel offers the first session instead. */}
           {firstRun ? (
-            <button className="today-rest first" onClick={() => setAdding(true)}>
-              {Icon.plus}
-              <p>Log your first session</p>
-            </button>
+            <FirstSteps hasKit={hasKit} onSingle={() => setAdding('single')} />
           ) : (
             !cells.length &&
-            !extras.length && (
+            !extras.length &&
+            (noDays ? (
+              <Link to="/plan" className="today-rest first">
+                {Icon.plan}
+                <p>Choose your days</p>
+              </Link>
+            ) : (
               <div className="today-rest">
                 {ActivityIcon.rest}
                 <p>Rest day</p>
               </div>
-            )
+            ))
           )}
 
           {!firstRun && (
-            <button className="today-add" aria-label="Start something else" onClick={() => setAdding(true)}>
+            <button className="today-add" aria-label="Start something else" onClick={() => setAdding('any')}>
               {Icon.plus}
             </button>
           )}
         </div>
       </main>
 
-      {adding && <OneOffSheet spaces={spaces} routines={routines} onClose={() => setAdding(false)} />}
+      {adding && <OneOffSheet spaces={spaces} routines={routines} single={adding === 'single'} onClose={() => setAdding(undefined)} />}
     </>
   );
 }

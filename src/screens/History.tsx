@@ -1,6 +1,7 @@
 import { Link, useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/schema';
+import { checkLine } from '../lib/check';
 import { isoDate, niceDate } from '../lib/dates';
 import { Icon, Page } from '../ui';
 import { knownActivity } from '../lib/activities';
@@ -54,7 +55,7 @@ export default function History() {
                     {niceDate(w.date, today)}
                     {w.minutes != null ? ` · ${w.minutes} min` : ''}
                     {w.rpe != null ? ` · RPE ${w.rpe}` : ''}
-                    {w.backResponse ? ` · back: ${w.backResponse}` : ''}
+                    {w.backResponse ? ` · ${checkLine(w)}` : ''}
                   </div>
                 </div>
                 {w.status === 'skipped' && <span className="badge">Skipped</span>}

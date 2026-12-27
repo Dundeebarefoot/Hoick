@@ -18,14 +18,15 @@ import {
 } from '../db/backup';
 import { addDays, daysBetween, isoDate, relativeDay } from '../lib/dates';
 import { buildLogMarkdown, CLAUDE_URL_KEY, copyText, normaliseClaudeUrl } from '../lib/claude';
-import { setSetting } from '../actions';
+import { setSetting, useCheckArea } from '../actions';
+import { CHECK_AREAS, CHECK_KEY } from '../lib/check';
 import { download } from '../lib/download';
-import { Field, Icon, Page, SectionTitle, useFeedback } from '../ui';
+import { Chips, Field, Icon, Page, SectionTitle, useFeedback } from '../ui';
 import { versionLine } from '../lib/version';
 import { readTheme, saveTheme, type ThemeChoice } from '../lib/theme';
 import { AlarmChoice } from './AlarmChoice';
 
-const LAST_BACKUP_KEY = 'lastBackup';
+const LAST_BACKUP_KEY = '#lastBackup';
 
 /** The three looks, in the order shown. Match phone is what a new device starts on. */
 const THEMES: [ThemeChoice, string][] = [
@@ -54,7 +55,7 @@ function SyncCard({ onBackup }: { onBackup: () => Promise<void> }) {
   const signIn = async () => {
     const ok = await confirm({
       title: 'Turn on sync?',
-      body: 'Your log will be stored on Dexie Cloud so your devices can share it. A backup file is saved first. You sign in with a code sent to your email.',
+      body: 'Your log will be stored on Dexie Cloud so your devices can share it. Whoever runs this copy of Hoick manages that database, and could see it. A backup file is saved first. You sign in with a code sent to your email.',
       action: 'Back up and sign in',
     });
     if (!ok) return;
@@ -143,6 +144,8 @@ export default function Settings() {
   useEffect(() => {
     void navigator.storage?.persisted?.().then(setPersisted);
   }, []);
+
+  const area = useCheckArea();
 
   if (!info) return null;
   const today = isoDate();
@@ -282,6 +285,16 @@ export default function Settings() {
         <AlarmChoice />
       </div>
 
+      <SectionTitle>After a session, ask about</SectionTitle>
+      <div className="card">
+        <Chips
+          options={['off', ...CHECK_AREAS] as const}
+          value={area ?? 'off'}
+          onChange={(v) => v && void setSetting(CHECK_KEY, v)}
+          label={(v) => (v === 'off' ? 'Nothing' : v[0].toUpperCase() + v.slice(1))}
+        />
+      </div>
+
       <SectionTitle>Claude</SectionTitle>
       <div className="card stack">
         <Field label="Claude Project link">
@@ -293,7 +306,7 @@ export default function Settings() {
           />
         </Field>
         <p className="sub">
-          Paste your claude.ai project address. “Ask Claude” copies context and opens it.
+          Paste your claude.ai project address. “Ask Claude” buttons then appear, which copy context and open it.
         </p>
         <div className="grid-2">
           <button className="btn primary" onClick={saveUrl}>

@@ -44,7 +44,7 @@ export function useTrack(): TrackApi {
   return v;
 }
 
-const UNIT_KEY = 'distanceUnit';
+const UNIT_KEY = '#distanceUnit';
 
 /** Kilometres or miles, and a way to change it. */
 export function useDistanceUnit(): [DistanceUnit, (u: DistanceUnit) => void] {

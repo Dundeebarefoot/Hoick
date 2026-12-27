@@ -3,6 +3,22 @@
 Last updated 27 December 2026. Work happens on `further-development`;
 pushing it to `main` publishes the app (see `CLAUDE.md`).
 
+## 27 December 2026: ready for a new person
+
+- **First open:** Today lists what helps first: add to home screen, tick your
+  kit, choose a routine, or log one exercise. It goes once there is a routine
+  or a session. With routines but no days, Today says "Choose your days", not
+  "Rest day".
+- **The back question** is a choice in Settings (back, neck, shoulder, hip,
+  knee or nothing), off for a new person, kept for anyone who has answered it.
+- **Ask Claude** shows only once a Claude Project is linked in Settings.
+- **Database version 4:** settings and starter timers have ids starting with
+  `#`, so several people can share the sync database without clashing
+  (`src/db/privateIds.ts`). Older backups still restore.
+
+Checked in a desktop browser at 375 px. Not on a phone, and two people syncing
+is not tried: it needs two real sign-ins.
+
 ## 27 December 2026: Profile, and the armour building complex
 
 - **Profile** (More → Profile, and at the top of Settings) holds the kit you

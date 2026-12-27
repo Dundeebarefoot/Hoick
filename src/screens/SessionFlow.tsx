@@ -39,7 +39,7 @@ import {
   type NumKey,
   type SetValues,
 } from '../lib/logging';
-import { attachTimer, deleteWorkout, getSetting, setSetting, useAskClaude } from '../actions';
+import { attachTimer, deleteWorkout, getSetting, setSetting, useAskClaude, useCheckArea, useHasClaude } from '../actions';
 import { activityLabel, pictureOf, type ActivityKey } from '../lib/activities';
 import { routineFromWorkout } from '../lib/planning';
 import { ExercisePicture } from '../icons';
@@ -70,6 +70,7 @@ import {
 import { amrapValues, clearLogged, clearRound, saveAmrap } from '../lib/methodRun';
 import { countsClockRounds, eachRoundWord, oneRoundWord, withClockRounds } from '../lib/bigNumber';
 import { clearMethodRun, dropMethodRun, endMethodRun, startMethodRun, useMethodRun } from './MethodRun';
+import { checkFor } from '../lib/check';
 import { BODY_WEIGHT_KEY } from '../lib/stats';
 import { bodyText, shownAs } from '../lib/bodyweight';
 import { displayColour } from '../lib/colours';
@@ -1271,7 +1272,7 @@ function useSavedHint(): (saved: boolean) => Promise<void> {
   );
 }
 
-const SAVED_HINT = 'hint-saved-for-next-time';
+const SAVED_HINT = '#hint-saved-for-next-time';
 
 /** Finished: ticked by hand, or every set logged in a set-by-set session. */
 export function itemFinished(w: Workout, item: RoutineItem, entries: SetEntry[]): boolean {
@@ -1426,6 +1427,9 @@ export function RoutineList({
   const timer = useTimer();
   const { confirm, toast } = useFeedback();
   const ask = useAskClaude();
+  const hasClaude = useHasClaude();
+  // The part of the body asked about at the end, if one is chosen in Settings.
+  const area = checkFor(w, useCheckArea());
   const [sheet, setSheet] = useState<'wrap' | 'details' | 'pick' | 'swap'>();
   const [editList, setEditList] = useState(false);
   const [swapping, setSwapping] = useState<string>();
@@ -1630,15 +1634,17 @@ export function RoutineList({
             <h2>How hard was it?</h2>
             <Chips className="five" options={RPE} value={w?.rpe as (typeof RPE)[number] | undefined} onChange={(v) => patch({ rpe: v })} />
           </div>
-          <div className="ask">
-            <h2>How is your back?</h2>
-            <Chips
-              className="two"
-              options={BACK_OPTIONS}
-              value={w?.backResponse as (typeof BACK_OPTIONS)[number] | undefined}
-              onChange={(v) => patch({ backResponse: v })}
-            />
-          </div>
+          {area && (
+            <div className="ask">
+              <h2>How is your {area}?</h2>
+              <Chips
+                className="two"
+                options={BACK_OPTIONS}
+                value={w?.backResponse as (typeof BACK_OPTIONS)[number] | undefined}
+                onChange={(v) => patch({ backResponse: v, checkArea: v && area })}
+              />
+            </div>
+          )}
           {w && (
             <label className="ask">
               <span className="q">Notes</span>
@@ -1699,15 +1705,17 @@ export function RoutineList({
                 <span>Effort (RPE)</span>
                 <Chips className="five" options={RPE} value={w.rpe as (typeof RPE)[number] | undefined} onChange={(v) => patch({ rpe: v })} />
               </div>
-              <div className="field">
-                <span>Back response</span>
-                <Chips
-                  className="two"
-                  options={BACK_OPTIONS}
-                  value={w.backResponse as (typeof BACK_OPTIONS)[number] | undefined}
-                  onChange={(v) => patch({ backResponse: v })}
-                />
-              </div>
+              {area && (
+                <div className="field">
+                  <span>How your {area} was</span>
+                  <Chips
+                    className="two"
+                    options={BACK_OPTIONS}
+                    value={w.backResponse as (typeof BACK_OPTIONS)[number] | undefined}
+                    onChange={(v) => patch({ backResponse: v, checkArea: v && area })}
+                  />
+                </div>
+              )}
               <Field label="Notes">
                 <textarea
                   defaultValue={w.notes ?? ''}
@@ -1805,9 +1813,11 @@ export function RoutineList({
                 Save as routine
               </button>
             )}
-            <button className="btn" onClick={() => ask(() => buildWorkoutContext(db, w))}>
-              Ask Claude
-            </button>
+            {hasClaude && (
+              <button className="btn" onClick={() => ask(() => buildWorkoutContext(db, w))}>
+                Ask Claude
+              </button>
+            )}
             <Link className="btn" to={`/track/${w.id}`}>
               Track with GPS
             </Link>

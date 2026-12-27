@@ -11,7 +11,7 @@ export type WeekLetter = 'A' | 'B';
 export const WEEK_LETTERS: WeekLetter[] = ['A', 'B'];
 
 /** The settings key it is kept under. */
-export const WEEKS_KEY = 'weekAB';
+export const WEEKS_KEY = '#weekAB';
 
 /**
  * Where the turns were set: "the week starting this Monday is A", and A and B alternate from

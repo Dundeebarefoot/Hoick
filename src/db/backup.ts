@@ -1,7 +1,8 @@
 import Dexie, { type Table } from 'dexie';
-import { TABLES, type AppDB, type Exercise, type Routine, type SetEntry, type Space, type TableName, type Workout } from './schema';
+import { TABLES, type AppDB, type Exercise, type Routine, type SetEntry, type Setting, type Space, type TableName, type TimerPreset, type Workout } from './schema';
 import { guessCategory } from '../lib/categories';
 import { guessActivity, guessSpaceIcon } from '../lib/activities';
+import { privateSetting, privateTimer, privateTimerLink } from './privateIds';
 import { sidesOf } from '../lib/logging';
 import { savesAs } from '../lib/method';
 
@@ -78,7 +79,16 @@ export function validateBackup(raw: unknown): Backup {
       throw new Error(`The backup's ${SECTION_NAMES[t]} are damaged.`);
     }
   }
-  return b as Backup;
+  return withPrivateIds(b as Backup);
+}
+
+/** A backup with its settings and starter timers under today's ids (`privateIds.ts`). The file's own rows are left alone. */
+function withPrivateIds(b: Backup): Backup {
+  const data = { ...b.data };
+  if (data.settings) data.settings = (data.settings as Setting[]).map(privateSetting);
+  if (data.timers) data.timers = (data.timers as TimerPreset[]).map(privateTimer);
+  if (data.exercises) data.exercises = (data.exercises as Exercise[]).map(privateTimerLink);
+  return { ...b, data };
 }
 
 export type ImportMode = 'replace' | 'merge';
@@ -282,7 +292,8 @@ export async function importBackup(db: AppDB, raw: unknown, mode: ImportMode = '
 export async function undoRestore(db: AppDB): Promise<boolean> {
   const point = await restorePointDb.points.get('last');
   if (!point) return false;
-  const saved = point.backup.data;
+  // The copy may have been made before the ids changed.
+  const saved = withPrivateIds(point.backup).data;
   await db.transaction('rw', TABLES.map((t) => db.table(t)), async () => {
     for (const t of TABLES) {
       await db.table(t).clear();

@@ -110,7 +110,7 @@ export function missingFrom(e: Guessable & { needs?: string[] }, kit: readonly E
 }
 
 /** The setting that holds the kit you have, chosen on the Profile page. */
-export const MY_KIT_KEY = 'myKit';
+export const MY_KIT_KEY = '#myKit';
 
 /** The kit you have, as saved: undefined until it is chosen, and then exercises are not held back. */
 export const readMyKit = (value: unknown): EquipmentKey[] | undefined => (Array.isArray(value) ? knownEquipment(value as string[]) : undefined);

@@ -42,7 +42,7 @@ export interface TimerPrefs {
 }
 
 export const DEFAULT_PREFS: TimerPrefs = { prep: 5, sound: true, vibrate: true, voice: false, halfway: false, alarm: 'rising', volume: 'medium' };
-const PREFS_KEY = 'timerPrefs';
+const PREFS_KEY = '#timerPrefs';
 
 /** The timer options and a way to change them. They live in the database, so they travel with a backup. */
 export function useTimerPrefs(): [TimerPrefs, (changes: Partial<TimerPrefs>) => void] {

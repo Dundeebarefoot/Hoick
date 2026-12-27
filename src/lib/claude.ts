@@ -1,5 +1,6 @@
 import type { AppDB, Exercise, Workout } from '../db/schema';
 import { complexTotals, exerciseHistory, methodIn, straightIn, totalRounds } from '../db/queries';
+import { checkLine } from './check';
 import { niceDate } from './dates';
 import { shownAs } from './bodyweight';
 import { loggedLine } from './method';
@@ -7,7 +8,7 @@ import { loggedLine } from './method';
 /** "BW" is spelled out for Claude: "body weight + 10 kg × 5". */
 const spelled = (line: string): string => line.replace(/\bBW\b/g, 'body weight');
 
-export const CLAUDE_URL_KEY = 'claudeProjectUrl';
+export const CLAUDE_URL_KEY = '#claudeProjectUrl';
 export const CLAUDE_FALLBACK_URL = 'https://claude.ai/new';
 
 /** Only claude.ai links are accepted, so a mistyped setting can never send context elsewhere. */
@@ -52,7 +53,7 @@ export async function workoutLines(db: AppDB, w: Workout): Promise<string[]> {
     w.status === 'skipped' ? 'skipped' : '',
     w.minutes != null ? `${w.minutes} min` : '',
     w.rpe != null ? `RPE ${w.rpe}` : '',
-    w.backResponse ? `back: ${w.backResponse}` : '',
+    checkLine(w),
   ].filter(Boolean);
   lines.push(`### ${niceDate(w.date)} — ${w.title}${meta.length ? ` (${meta.join(', ')})` : ''}`);
   if (w.prescription) lines.push(`Plan: ${w.prescription}`);

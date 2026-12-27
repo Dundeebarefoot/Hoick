@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { InstallRow, installIcon } from '../install';
 import { Icon, Page } from '../ui';
 
 /**
@@ -26,6 +27,15 @@ export default function More() {
             <span className="chev">{Icon.chevRight}</span>
           </Link>
         ))}
+        <InstallRow>
+          {(tap) => (
+            <button type="button" onClick={tap}>
+              {installIcon}
+              <span className="grow">Add to home screen</span>
+              <span className="chev">{Icon.chevRight}</span>
+            </button>
+          )}
+        </InstallRow>
       </nav>
     </Page>
   );

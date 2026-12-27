@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, uid, type Programme, type Routine } from '../db/schema';
+import { checkLine } from '../lib/check';
 import { programmeProgress } from '../db/queries';
 import { isoDate, relativeDay } from '../lib/dates';
 import { weeksLabel } from '../lib/weeks';
@@ -169,7 +170,7 @@ export default function SpaceScreen() {
                   {relativeDay(w.date, today)}
                   {w.minutes != null ? ` · ${w.minutes} min` : ''}
                   {w.rpe != null ? ` · RPE ${w.rpe}` : ''}
-                  {w.backResponse ? ` · back: ${w.backResponse}` : ''}
+                  {w.backResponse ? ` · ${checkLine(w)}` : ''}
                 </div>
               </div>
               {w.status === 'skipped' && <span className="badge">Skipped</span>}

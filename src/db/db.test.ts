@@ -425,7 +425,7 @@ describe('backup', () => {
     await a.spaces.add({ id: 's1', name: 'Home', color: '#000', order: 0 });
     await a.workouts.add(workout({ id: 'w1', notes: 'felt fine' }));
     await a.sets.add({ id: 'x', workoutId: 'w1', exerciseId: 'e', date: '2026-11-23', setNo: 1, reps: 5 });
-    await a.settings.put({ key: 'claudeProjectUrl', value: 'https://claude.ai/project/abc' });
+    await a.settings.put({ key: '#claudeProjectUrl', value: 'https://claude.ai/project/abc' });
     const file = JSON.parse(JSON.stringify(await exportBackup(a)));
 
     const b = freshDb();
@@ -435,7 +435,7 @@ describe('backup', () => {
     expect(await b.spaces.toArray()).toEqual([{ id: 's1', name: 'Home', color: '#000', icon: 'home', order: 0 }]);
     expect((await b.workouts.get('w1'))?.notes).toBe('felt fine');
     expect(await b.sets.count()).toBe(1);
-    expect((await b.settings.get('claudeProjectUrl'))?.value).toBe('https://claude.ai/project/abc');
+    expect((await b.settings.get('#claudeProjectUrl'))?.value).toBe('https://claude.ai/project/abc');
   });
 
   it('merge keeps rows that are not in the file', async () => {

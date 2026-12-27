@@ -1,7 +1,17 @@
 # Status
 
-Last updated 23 December 2026. Work happens on `further-development`;
+Last updated 27 December 2026. Work happens on `further-development`;
 pushing it to `main` publishes the app (see `CLAUDE.md`).
+
+## 27 December 2026: moving to Cloudflare
+
+The app is set up to publish to https://hoick.lowroot.workers.dev as well as
+the old GitHub Pages address, which stays up for now. The database names and
+the mark inside backup files have not changed. The same tests run before
+either copy is published. To finish: connect this repository in the
+Cloudflare dashboard (README › Deploy), and allow the new address to use sync
+(README › Sync). Then install from the new address; a log does not move with
+it, so export a backup from the old copy first if you want to keep one.
 
 ## 23 December 2026: Codex's review before version 1.0
 

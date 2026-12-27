@@ -5,10 +5,11 @@ import { VitePWA } from 'vite-plugin-pwa';
 import { execSync } from 'node:child_process';
 
 // Which commit this copy was built from, shown at the bottom of Settings.
-// GitHub Actions sets GITHUB_SHA when it publishes; on this computer we ask
-// git; with neither (no git installed) it says "dev".
+// GitHub Actions sets GITHUB_SHA when it publishes, and Cloudflare sets
+// WORKERS_CI_COMMIT_SHA; on this computer we ask git; with neither (no git installed) it says "dev".
 function buildCommit(): string {
-  if (process.env.GITHUB_SHA) return process.env.GITHUB_SHA.slice(0, 7);
+  const published = process.env.GITHUB_SHA ?? process.env.WORKERS_CI_COMMIT_SHA;
+  if (published) return published.slice(0, 7);
   try {
     return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() || 'dev';
   } catch {
@@ -16,7 +17,8 @@ function buildCommit(): string {
   }
 }
 
-// Relative base + hash routing means the build works from any GitHub Pages path.
+// Relative base + hash routing means the build works at any address: the root
+// of Cloudflare's, or the sub-folder on GitHub Pages.
 export default defineConfig(({ command }) => ({
   base: './',
   define: {

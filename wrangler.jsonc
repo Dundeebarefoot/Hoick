@@ -1,0 +1,16 @@
+// Tells Cloudflare how to publish the app: it is just a folder of files, with no server code.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Must match the project name in the Cloudflare dashboard. It is also the first part of the
+  // web address, and training logs belong to the address they were made on, so don't change it.
+  "name": "hoick",
+  "compatibility_date": "2026-12-01",
+  // Runs just before publishing: a failing test stops the publish.
+  "build": { "command": "npm test" },
+  "assets": { "directory": "./dist" },
+  // Publish on the free workers.dev address.
+  "workers_dev": true,
+  // Give other branches their own preview address.
+  "preview_urls": true,
+  "previews": {}
+}

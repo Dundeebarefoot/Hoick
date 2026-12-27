@@ -32,7 +32,7 @@ Sync is built in but dormant until the app is given a database to use. One-off s
    ```
 2. Allow the app's addresses to use it:
    ```
-   npx dexie-cloud whitelist https://<your-github-name>.github.io
+   npx dexie-cloud whitelist https://<address-the-app-is-on>
    npx dexie-cloud whitelist http://localhost:5173
    ```
 3. Copy `.env.example` to `.env` and set `VITE_SYNC_URL` to the database address from `dexie-cloud.json`. Commit `.env` and push, so the published app is built with it.
@@ -67,7 +67,14 @@ Many of the small drawings in `src/icons.tsx` come from [Tabler Icons](https://t
 
 ## Deploy
 
-Pushing to `main` builds and publishes to GitHub Pages through `.github/workflows/deploy.yml`. The build uses relative paths and hash routing, so it works under any repository name.
+Pushing to `main` publishes to two addresses:
+
+- **Cloudflare**, https://hoick.lowroot.workers.dev, the one to install from. Progress is in the [Cloudflare dashboard](https://dash.cloudflare.com) under **Workers & Pages**. Set up once: **Create application › From Git repository**, pick this repository, name the project `hoick`, build command `npm run build`, deploy command `npx wrangler deploy`. `wrangler.jsonc` says which folder to publish, and runs the tests first.
+- **GitHub Pages**, https://dundeebarefoot.github.io/training-log/, the old address, through `.github/workflows/deploy.yml`.
+
+A log belongs to the address it was made on. To move one, use Settings → Export backup on the old copy and restore it on the new one. Each address must also be allowed to use sync (above).
+
+The build uses relative paths and hash routing, so it works under any repository name.
 
 ## Layout
 

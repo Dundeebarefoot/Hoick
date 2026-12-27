@@ -10,6 +10,7 @@ A phone-first training log that installs to the home screen and works offline.
 - **GPS tracking** for runs, walks and rides: a live map (Leaflet and OpenStreetMap), time, distance, pace and splits, with GPX import and export.
 - **Passes**: keep a gym entry code one tap from Today, with a scanner for QR codes and barcodes.
 - **Progress** and a **calendar** under Plan: weekly volume, records, personal bests and consistency.
+- **Spreadsheet** (Review → Spreadsheet): what you did, each week's totals and every set, as an Excel file to keep or send to someone.
 - **Profile** for the kit you have, so the exercise lists show only what you can do with it, and your body weight.
 - **Library** for your own notes, about 1,000 built-in exercises to filter by body part and kit (traps, with only kettlebells), classic routines to copy and change, plus "Ask Claude" buttons that copy the relevant context and open your Claude Project.
 
@@ -22,6 +23,7 @@ Nothing leaves the device unless you use one of these:
 - **Sync** (optional, off until set up and signed in to): your log is stored on [Dexie Cloud](https://dexie.org/cloud/) so your devices can share it.
 - **GPS tracking**: the map pictures are fetched from OpenStreetMap's servers for the area you are looking at. Your route itself is not sent anywhere.
 - **Video and code links** open the site they point to, when you tap them.
+- **Sharing a spreadsheet** of your log sends the file to the app you pick, when you tap Share.
 
 ## Sync between a phone and a computer
 

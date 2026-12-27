@@ -152,7 +152,7 @@ export interface LastTime {
  * A session's copy of an exercise, for the sets logged against it: the item the sets name, else
  * the session's first item for that exercise (sets from before items were tracked).
  */
-function itemIn(w: Pick<Workout, 'items'> | undefined, sets: SetEntry[]): RoutineItem | undefined {
+export function itemIn(w: Pick<Workout, 'items'> | undefined, sets: SetEntry[]): RoutineItem | undefined {
   const first = sets[0];
   if (!w || !first) return undefined;
   return w.items.find((i) => i.id === first.itemId) ?? w.items.find((i) => i.exerciseId === first.exerciseId);

@@ -46,3 +46,10 @@ app runs.
 Copyright 2014 The Nunito Project Authors. Nunito is released under the SIL
 Open Font Licence, version 1.1 (https://openfontlicense.org). The full text
 is in `node_modules/@fontsource-variable/nunito/LICENSE`.
+
+## fflate
+
+[fflate](https://github.com/101arrowz/fflate) zips the spreadsheet that
+Review saves. It is installed as a package and runs on the device; nothing is
+sent anywhere. Copyright (c) 2026 Arjun Barrett, released under the same MIT
+licence terms as above; the full text comes with the package.

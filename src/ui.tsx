@@ -612,6 +612,12 @@ const stroke = {
 const bold = { ...stroke, strokeWidth: 2.2 };
 
 export const Icon = {
+  table: (
+    <svg viewBox="0 0 24 24" {...stroke}>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+      <path d="M3.5 9.5h17M3.5 14.5h17M9.5 9.5v10" />
+    </svg>
+  ),
   plan: (
     <svg viewBox="0 0 24 24" {...stroke}>
       <rect x="3.5" y="5" width="17" height="15" rx="2.5" />

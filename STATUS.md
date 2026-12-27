@@ -3,6 +3,15 @@
 Last updated 27 December 2026. Work happens on `further-development`;
 pushing it to `main` publishes the app (see `CLAUDE.md`).
 
+## 27 December 2026: the log as a spreadsheet
+
+Review → Spreadsheet saves (or shares, where the phone allows it) an Excel file
+with three tabs: each exercise of each session with the plan, what was done and
+whether it fell short; each week's totals; every set. Finished sessions only.
+Session notes are in it; body weight and the body check are left out. Built on
+the device (`src/lib/spreadsheet.ts`, `src/lib/xlsx.ts`). Opened with
+LibreOffice; not yet tried on a phone, nor in Excel or Google Sheets.
+
 ## 27 December 2026: review of the code and of a first use
 
 Fixed:

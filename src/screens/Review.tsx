@@ -12,6 +12,7 @@ import { formatDistance, formatDuration, UNIT_METRES } from '../lib/track';
 import { useDistanceUnit } from '../trackContext';
 import { Icon, Page, SectionTitle } from '../ui';
 import { ProgressBody } from './Progress';
+import { SpreadsheetSheet } from './SpreadsheetSheet';
 
 /** "4:52" a kilometre (or mile). */
 const paceText = (secondsPerKm: number, perUnit: number) => {
@@ -129,6 +130,7 @@ function ExerciseIndex({ exercises, counts }: { exercises: Exercise[]; counts: M
 
 /** The Review tab: how the training is going, each exercise's chart, and running. */
 export default function Review() {
+  const [exporting, setExporting] = useState(false);
   const data = useLiveQuery(async () => {
     const [exercises, sets, workouts, tracks] = await Promise.all([
       db.exercises.toArray(),
@@ -172,7 +174,16 @@ export default function Review() {
           </div>
           {Icon.chevRight}
         </Link>
+        <button type="button" className="row" onClick={() => setExporting(true)}>
+          {Icon.table}
+          <div className="grow">
+            <div className="title">Spreadsheet</div>
+            <div className="sub">To keep or send to someone</div>
+          </div>
+          {Icon.chevRight}
+        </button>
       </div>
+      {exporting && <SpreadsheetSheet onClose={() => setExporting(false)} />}
     </Page>
   );
 }

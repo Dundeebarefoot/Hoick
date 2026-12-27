@@ -74,8 +74,9 @@ briefly in plain English, and keep the code simple and well commented.
   `training-log-restore-point`) and the `app` mark inside backup files keep
   the old name: changing any of them would cut people off from their logs.
 - **Offline first.** Everything works with no connection. Nothing leaves the
-  device except the three cases listed under "Where your data lives" in the
-  README (optional sync, map pictures, links the user taps). Adding a fourth
+  device except the four cases listed under "Where your data lives" in the
+  README (optional sync, map pictures, links the user taps,
+  sharing a spreadsheet). Adding a fifth
   needs the owner's say-so and a line in that README section.
 - **Sync is optional and off by default.** It turns on only when the build has
   a valid `VITE_SYNC_URL` (`src/sync.ts`) and the user signs in. Tests always

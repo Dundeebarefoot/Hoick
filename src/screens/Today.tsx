@@ -12,6 +12,7 @@ import { routinesBySpace } from '../lib/routinesBySpace';
 import { getMyKit, getWeeks, startWorkout } from '../actions';
 import { useToday } from '../useToday';
 import { InstallRow, installIcon } from '../install';
+import { BackupNudge, BackupStep } from './AutoBackup';
 import { useTrack } from '../trackContext';
 import { ActivityIcon } from '../icons';
 import { Icon, Sheet, useBusy } from '../ui';
@@ -146,6 +147,7 @@ function FirstSteps({ hasKit, onSingle }: { hasKit: boolean; onSingle: () => voi
             </button>
           )}
         </InstallRow>
+        <BackupStep />
         <Link to="/profile" className="row">
           {Icon.exercises}
           <div className="grow">
@@ -405,6 +407,7 @@ export default function Today() {
             </button>
           )}
         </div>
+        <BackupNudge />
       </main>
 
       {adding && <OneOffSheet spaces={spaces} routines={routines} single={adding === 'single'} onClose={() => setAdding(undefined)} />}

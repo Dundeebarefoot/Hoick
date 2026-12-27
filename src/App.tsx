@@ -18,6 +18,7 @@ import WorkoutScreen, { DayScreen, ExerciseScreen } from './screens/WorkoutScree
 import Review from './screens/Review';
 import { useCloseStale } from './useCloseStale';
 import { useUpdateCheck } from './useUpdateCheck';
+import { useAutoBackup } from './useAutoBackup';
 import { ExerciseDetail, ExerciseList } from './screens/Exercises';
 import { ClassicList, ClassicScreen } from './screens/Classics';
 import TimerScreen, { SavedTimers } from './screens/TimerScreen';
@@ -137,6 +138,7 @@ function AppRoutes() {
   const wide = useWide();
   useCloseStale();
   useUpdateCheck();
+  useAutoBackup();
   return (
     <Routes>
       <Route path="/" element={<Today />} />

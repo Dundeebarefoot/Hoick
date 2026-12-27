@@ -5699,3 +5699,21 @@ a.today-rest {
 .works {
   margin: 0;
 }
+
+/* Automatic backups in Settings. The ⓘ's sentence hangs under the card's first line. */
+.auto-backup > .spread:first-child {
+  position: relative;
+}
+.auto-backup label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  font-weight: var(--weight-strong);
+}
+.auto-backup input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  accent-color: var(--accent);
+}

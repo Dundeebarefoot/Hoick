@@ -3,6 +3,23 @@
 Last updated 27 December 2026. Work happens on `further-development`;
 pushing it to `main` publishes the app (see `CLAUDE.md`).
 
+## 27 December 2026: the app backs itself up
+
+- On by default. **Latest** is saved after each session and each day the app
+  is opened; **Monthly** on the 1st, or the next opening. Each replaces the
+  one before (`src/lib/autoBackup.ts`, `src/db/autoBackup.ts`).
+- Both are kept in the app (their own small database), and as two files in a
+  folder chosen once, from the first steps on Today or in Settings. Chrome and
+  Edge only.
+- An empty app never writes over a backup. Backups already in a chosen folder
+  are set aside first, and an empty app offers to restore them.
+- Today shows one row while there is no copy outside the app, or when the
+  folder stops working.
+
+Checked in a desktop browser at 375 px. Not on a phone. To try: Settings →
+Backup → Choose, pick or make a folder in Documents, then look in it with the
+phone's Files app.
+
 ## 27 December 2026: deload weeks, switching programmes, results
 
 - **Deload weeks** (programme → Edit): half the sets, at the usual weight, 90%

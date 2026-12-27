@@ -18,6 +18,8 @@ A phone-first training log that installs to the home screen and works offline.
 
 Everything is kept in the browser's storage on the device. Use Settings → Export backup to keep a copy of your own.
 
+It also **backs itself up**, unless you turn that off. "Latest" is saved after each session and on each day you open the app; "Monthly" on the 1st, or when you next open it. Each replaces the one before. Both are kept inside the app, which undoes a mistake but not a lost phone. In Chrome and Edge you can choose a folder once, and both are also saved there as files; choosing that folder in a fresh install offers to restore them. iPhones, Safari and Firefox cannot save to a folder, so there Today reminds you once a month to save a file.
+
 Nothing leaves the device unless you use one of these:
 
 - **Sync** (optional, off until set up and signed in to): your log is stored on [Dexie Cloud](https://dexie.org/cloud/) so your devices can share it.

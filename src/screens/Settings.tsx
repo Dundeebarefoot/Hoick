@@ -25,6 +25,8 @@ import { Chips, Field, Icon, Page, SectionTitle, useFeedback } from '../ui';
 import { versionLine } from '../lib/version';
 import { readTheme, saveTheme, type ThemeChoice } from '../lib/theme';
 import { AlarmChoice } from './AlarmChoice';
+import { AutoBackupCard } from './AutoBackup';
+import { autoState, forgetAutoBackups } from '../db/autoBackup';
 
 const LAST_BACKUP_KEY = '#lastBackup';
 
@@ -77,6 +79,8 @@ function SyncCard({ onBackup }: { onBackup: () => Promise<void> }) {
     if (!ok) return;
     try {
       await db.cloud.logout();
+      // The automatic copies are of this account's log, so they go too.
+      await forgetAutoBackups();
     } catch {
       toast('Could not sign out: there are changes still waiting to sync.');
     }
@@ -135,6 +139,9 @@ export default function Settings() {
 
   // While a restore point exists, Settings offers to undo the last restore.
   const restorePoint = useLiveQuery(restorePointSavedAt, []);
+  // Automatic backups reaching a folder: a file saved by hand is then never overdue.
+  const auto = useLiveQuery(autoState, []);
+  const folderWorks = !!auto?.on && !!auto.folder && !auto.folder.stopped;
 
   const [url, setUrl] = useState<string>();
   useEffect(() => {
@@ -233,7 +240,7 @@ export default function Settings() {
     const ok = await confirm({
       title: 'Erase everything?',
       // Signed in to sync, a deletion travels like any other change.
-      body: `All spaces, routines, programmes, sessions and notes on ${db.cloud?.currentUser.value.isLoggedIn ? 'all your synced devices' : 'this device'} are deleted. Export a backup first if you might want them back.`,
+      body: `All spaces, routines, programmes, sessions and notes on ${db.cloud?.currentUser.value.isLoggedIn ? 'all your synced devices' : 'this device'} are deleted. The app’s own backups go too; files in your backup folder stay. Export a backup first if you might want them back.`,
       action: 'Erase all data',
       danger: true,
     });
@@ -243,6 +250,7 @@ export default function Settings() {
     });
     // Nothing is kept back: the copy saved for undoing a restore goes too.
     await restorePointDb.points.clear();
+    await forgetAutoBackups();
     setUrl('');
     toast('All data erased.');
   };
@@ -347,15 +355,16 @@ export default function Settings() {
       )}
 
       <SectionTitle>Backup</SectionTitle>
+      <AutoBackupCard />
       <div className="card stack">
         <div className="spread">
           <span>
-            {info.lastBackup ? `Last backup ${relativeDay(info.lastBackup, today).toLowerCase()}` : 'No backup yet'}
+            {info.lastBackup ? `Last file saved ${relativeDay(info.lastBackup, today).toLowerCase()}` : 'No file saved yet'}
           </span>
-          {info.workouts > 0 && (backupAge === undefined || backupAge > 14) && <span className="badge warn">Due</span>}
+          {info.workouts > 0 && !folderWorks && (backupAge === undefined || backupAge > 14) && <span className="badge warn">Due</span>}
         </div>
         <p className="sub">
-          A complete copy of your log, kept by you. Without sync it is your only copy off this device.
+          A complete copy of your log in one file, to keep somewhere other than this phone.
         </p>
         <button className="btn primary" onClick={doExport}>
           Export backup

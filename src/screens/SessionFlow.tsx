@@ -401,7 +401,7 @@ export function FocusExercise({
     return { ...out, ...edits };
   };
   const vals = slot ? valuesFor(slot, draft[slotKey]) : {};
-  /** The body weight a set counts: the one saved with it, else the one in Settings. */
+  /** The body weight a set counts: the one saved with it, else the one in Profile. */
   const bodyNow = (slot && slotLogged(slot)?.bodyWeight) ?? bodySetting;
   const total = bodyNow ? round2(bodyNow + (vals.weight ?? 0) * (loadCount(item.load) ?? 1)) : undefined;
   const body = bw ? { total } : undefined;

@@ -9,13 +9,13 @@ import { muscleList } from '../lib/muscles';
 import { linkAbove, normaliseGroups, updateRoutine } from '../lib/logging';
 import { routineCopy, withDay, withoutDay } from '../lib/planning';
 import { daysChange, daysIn, WEEK_LETTERS, type WeekLetter } from '../lib/weeks';
-import { kitList, missingIn } from '../lib/equipment';
+import { kitList, kitOf, missingFrom, missingIn } from '../lib/equipment';
 import { Chips, Field, Icon, IconPicker, Note, Page, SectionTitle, Sheet, useBusy, useFeedback } from '../ui';
 import { activityLabel, guessActivity, knownActivity, pictureOf } from '../lib/activities';
 import { ACTIVITY_OPTIONS, ActivityIcon, ExercisePicture } from '../icons';
 import RoutineTable from './RoutineTable';
-import { getWeeks, makeFullRoutine, ownExercise } from '../actions';
-import { ExerciseFilter, ExerciseRows, useFilter } from './ExerciseFilter';
+import { getMyKit, getWeeks, makeFullRoutine, ownExercise } from '../actions';
+import { ExerciseFilter, ExerciseRows, KitLine, useFilter } from './ExerciseFilter';
 import { displayColour } from '../lib/colours';
 import { formatOf, isTimed, itemLine, ladderFits } from '../lib/method';
 import { FormatFields } from './FormatSheet';
@@ -30,8 +30,8 @@ export const EXERCISE_DRAG = 'application/x-exercise-id';
 const RECENT = 10;
 
 /**
- * Every exercise, your own and the built-in ones, with search, body part and kit filters, and the space's
- * kit. Used in the phone's picker sheet and, on a wide window, as the library column beside a routine.
+ * Every exercise, your own and the built-in ones, with search and body part and kit filters, held to the
+ * space's kit or, when it has not said, to yours (Profile). Used in the phone's picker sheet and, on a wide window, as the library column beside a routine.
  * It opens on Recent. A built-in exercise is copied into your own as it is picked.
  */
 export function ExerciseBrowser({
@@ -51,6 +51,8 @@ export function ExerciseBrowser({
   const exercises = useMemo(() => (own ? wholeLibrary(own) : []), [own]);
   const recent = useLiveQuery(() => recentExercises(db, RECENT), []);
   const space = useLiveQuery(() => (spaceId ? db.spaces.get(spaceId) : undefined), [spaceId]);
+  // Null once looked up and not chosen, so the list waits for it rather than flash everything.
+  const mine = useLiveQuery(async () => (await getMyKit()) ?? null, []);
   const [q, setQ] = useState('');
   const [measure, setMeasure] = useState<Measure>('weight_reps');
   const [filter, setFilter] = useFilter(panel ? 'panel' : undefined);
@@ -58,8 +60,10 @@ export function ExerciseBrowser({
   const { busy, run } = useBusy();
   const needle = q.trim();
   // Kit picked in the filter is what you have to hand, so it is used instead of the space's.
-  const filtering = !!space?.equipment && !filter.kit.length;
-  const possible = (e: Exercise) => !missingIn(e, space).length;
+  const spaceKit = kitOf(space);
+  const kit = spaceKit ?? mine ?? undefined;
+  const filtering = !!kit && !filter.kit.length;
+  const possible = (e: Exercise) => !missingFrom(e, kit).length;
   const found = useMemo(() => findExercises(exercises, needle, filter), [exercises, needle, filter]);
   const usable = (list: Exercise[]) => (filtering && !showAll ? list.filter(possible) : list);
   const main = usable(found.main);
@@ -78,7 +82,7 @@ export function ExerciseBrowser({
   };
 
   const row = (e: Exercise) => {
-    const missing = filter.kit.length ? [] : missingIn(e, space);
+    const missing = filter.kit.length ? [] : missingFrom(e, kit);
     const text = (
       <div className="grow">
         <div className="title">{e.name}</div>
@@ -110,7 +114,7 @@ export function ExerciseBrowser({
     );
   };
 
-  if (!own || !recent) return null; // Still loading: no flash of another list.
+  if (!own || !recent || mine === undefined) return null; // Still loading: no flash of another list.
   return (
     <>
       <input
@@ -120,14 +124,8 @@ export function ExerciseBrowser({
         value={q}
         onChange={(e) => setQ(e.target.value)}
       />
-      <ExerciseFilter value={filter} onChange={setFilter} />
-      {filtering && space && (
-        <button type="button" className="kit-filter" onClick={() => setShowAll((v) => !v)}>
-          {showAll
-            ? `Showing all. Show only ${space.name} kit`
-            : `Only what ${space.name} has kit for${heldBack ? `. Show ${heldBack} more` : ''}`}
-        </button>
-      )}
+      <ExerciseFilter value={filter} onChange={setFilter} kit={showAll ? undefined : kit} />
+      {filtering && <KitLine place={spaceKit && space?.name} showAll={showAll} heldBack={heldBack} onToggle={() => setShowAll((v) => !v)} />}
       {shownRecent.length > 0 && (
         <>
           <div className="group-label">Recent</div>
@@ -141,7 +139,7 @@ export function ExerciseBrowser({
         main={main}
         also={also}
         row={row}
-        empty={heldBack ? `No matches with the kit in ${space?.name}.` : 'No matches.'}
+        empty={heldBack ? `No matches with ${spaceKit ? `the kit in ${space?.name}` : 'your kit'}.` : 'No matches.'}
       />
       {needle && !exact && (
         <div className="card stack">

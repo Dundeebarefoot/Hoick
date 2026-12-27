@@ -59,7 +59,7 @@ const SECTION_OF_KIT: Partial<Record<EquipmentKey, ExerciseCategory>> = {
   pool: 'cardio',
 };
 
-const MEASURE_NOTE: Record<string, Measure> = { reps: 'reps', time: 'time', dist: 'distance' };
+const MEASURE_NOTE: Record<string, Measure> = { reps: 'reps', time: 'time', dist: 'distance', rounds: 'rounds' };
 
 const words = (text = '', by = ','): string[] =>
   text
@@ -69,7 +69,7 @@ const words = (text = '', by = ','): string[] =>
 
 /** One line of `src/data/exercises.ts` (its notes are explained there). */
 function readLine(line: string, kit: EquipmentKey | undefined, movement: Movement): BuiltIn {
-  const [name, main, also, notes, others] = line.split('|').map((x) => x.trim());
+  const [name, main, also, notes, others, round] = line.split('|').map((x) => x.trim());
   const flags = words(notes, ' ');
   const muscles = words(main) as Muscle[];
   const measure = flags.map((f) => MEASURE_NOTE[f]).find(Boolean) ?? 'weight_reps';
@@ -87,6 +87,8 @@ function readLine(line: string, kit: EquipmentKey | undefined, movement: Movemen
     // Said outright, so the guess from the name is never needed: "Dumbbell push-up" is not weighted.
     ...(measure === 'reps' || measure === 'weight_reps' ? { bodyweight: flags.includes('bw') } : {}),
     ...(flags.includes('1') ? { unilateral: true } : {}),
+    // "2 Double clean; 1 Double press": how many of each, then its name.
+    ...(round ? { parts: words(round, ';').map((p) => ({ reps: parseInt(p, 10), name: p.replace(/^\d+\s*/, '') })) } : {}),
     links: [],
     otherNames: words(others, ';'),
   };

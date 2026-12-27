@@ -8,11 +8,12 @@ import type { Movement } from '../lib/movement';
  *
  * Grouped by the kit needed and the kind of movement. One exercise a line:
  *
- *   Name | works mainly | also works | notes | other names
+ *   Name | works mainly | also works | notes | other names | one round
  *
  * Body parts are the keys in `src/lib/muscles.ts`. Notes, separated by spaces, any of:
  *   1        done one side at a time
  *   reps     counted in reps only        time      timed
+ *   rounds   a complex, counted in rounds ("one round" then lists its parts: "2 Clean; 1 Press")
  *   dist     measured by distance        bw        a body weight exercise that can take added weight
  *   +bench   also needs this kit (any key from `src/lib/equipment.ts`)
  * Without a note about measuring, it is weight × reps.
@@ -167,6 +168,7 @@ Suitcase carry | obliques, forearms | traps, abs | 1 dist | Kettlebell suitcase 
 Rack carry | abs, upback | biceps, glutes | 1 dist | Kettlebell rack carry
 Double rack carry | abs, upback | biceps, glutes | dist | Double kettlebell rack carry
 Overhead carry | shoulders, abs | traps, triceps | 1 dist | Kettlebell overhead carry; Waiter's walk
+Armour building complex | shoulders, quads, glutes | traps, upback, abs, biceps, triceps, hams, cardio | rounds | Armor building complex; Double kettlebell armour building complex; ABC | 2 Double cleans; 1 Double press; 3 Double front squats
 Bottoms-up carry | forearms, shoulders | abs | 1 dist | Bottoms-up kettlebell carry
 Mixed kettlebell carry | abs, obliques | shoulders, forearms, traps | 1 dist | Cross-body carry
 `,

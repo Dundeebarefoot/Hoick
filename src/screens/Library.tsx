@@ -2,7 +2,8 @@ import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, uid, type Note, type NoteKind } from '../db/schema';
-import { useAskClaude } from '../actions';
+import { getMyKit, useAskClaude } from '../actions';
+import { missingFrom } from '../lib/equipment';
 import { wholeLibrary } from '../lib/library';
 import { Field, Icon, Note as InfoNote, Page, SectionTitle, Sheet, useFeedback } from '../ui';
 
@@ -93,7 +94,11 @@ function NoteForm({ note, kind, onClose }: { note?: Note; kind: NoteKind; onClos
 
 export function Library() {
   const notes = useLiveQuery(() => db.notes.orderBy('order').toArray(), []);
-  const exerciseCount = useLiveQuery(async () => wholeLibrary(await db.exercises.toArray()).length, []);
+  const exerciseCount = useLiveQuery(async () => {
+    // As many as the Exercises screen opens with: those your kit can do.
+    const kit = await getMyKit();
+    return wholeLibrary(await db.exercises.toArray()).filter((e) => !missingFrom(e, kit).length).length;
+  }, []);
   const [adding, setAdding] = useState<NoteKind>();
   const ask = useAskClaude();
   if (!notes) return null;

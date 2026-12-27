@@ -13,15 +13,17 @@ describe('the built-in list', () => {
   it('has every line in order: a name, known body parts and known notes', () => {
     const kit = EQUIPMENT.map((e) => `+${e.key}`) as string[];
     const bad = SECTIONS.flatMap((s) => s.list.split('\n').filter((l) => l.trim())).filter((line) => {
-      const [name, main, also = '', notes = '', , extra] = line.split('|').map((x) => x.trim());
+      const [name, main, also = '', notes = '', , round, extra] = line.split('|').map((x) => x.trim());
       const parts = [...(main ?? '').split(','), ...also.split(',')].map((x) => x.trim()).filter(Boolean);
       return (
         !name ||
         !main ||
         extra !== undefined ||
+        notes.split(' ').includes('rounds') !== !!round ||
+        !(round ?? '1 x').split(';').every((p) => /^\s*\d+ \S/.test(p)) ||
         new Set(parts).size !== parts.length ||
         parts.some((p) => !(MUSCLE_KEYS as string[]).includes(p)) ||
-        notes.split(' ').some((n) => n && !['1', 'reps', 'time', 'dist', 'bw', ...kit].includes(n))
+        notes.split(' ').some((n) => n && !['1', 'reps', 'time', 'dist', 'rounds', 'bw', ...kit].includes(n))
       );
     });
     expect(bad).toEqual([]);
@@ -43,9 +45,19 @@ describe('the built-in list', () => {
     for (const { key } of EQUIPMENT) expect(BUILT_IN.some((e) => e.needs.includes(key)), key).toBe(true);
   });
 
+  it('has the armour building complex, in either spelling, with its round', () => {
+    const abc = builtInFor({ name: 'Armor Building Complex' })!;
+    expect(abc.name).toBe('Armour building complex');
+    expect(abc.measure).toBe('rounds');
+    expect(abc.parts).toEqual([
+      { reps: 2, name: 'Double cleans' },
+      { reps: 1, name: 'Double press' },
+      { reps: 3, name: 'Double front squats' },
+    ]);
+  });
+
   it('knows the exercises that have a suggested video', () => {
-    // A complex is made up of others, and is not one of the built-in exercises.
-    expect(Object.keys(SUGGESTED_VIDEOS).filter((name) => !builtInFor({ name }))).toEqual(['Armor Building Complex']);
+    expect(Object.keys(SUGGESTED_VIDEOS).filter((name) => !builtInFor({ name }))).toEqual([]);
   });
 });
 

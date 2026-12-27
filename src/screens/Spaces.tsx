@@ -5,12 +5,11 @@ import { db, SPACE_COLORS, uid, type Space } from '../db/schema';
 import { guessSpaceIcon, knownSpaceIcon, spaceIconOf, type SpaceIconKey } from '../lib/activities';
 import { isoDate, relativeDay } from '../lib/dates';
 import { SPACE_ICON_OPTIONS, SpaceIcon } from '../icons';
-import { Field, Icon, IconPicker, MultiChips, SectionTitle, Sheet } from '../ui';
-import { EQUIPMENT, equipmentLabel, kitOf, type EquipmentKey } from '../lib/equipment';
+import { Field, Icon, IconPicker, SectionTitle, Sheet } from '../ui';
+import { kitOf, type EquipmentKey } from '../lib/equipment';
 import { displayColour } from '../lib/colours';
+import { KitField } from './KitField';
 import { PAPERS, paperFor, paperStyle } from '../lib/paper';
-
-const KIT = EQUIPMENT.map((e) => e.key);
 
 export function SpaceForm({ space, onClose }: { space?: Space; onClose: () => void }) {
   const count = useLiveQuery(() => db.spaces.count(), []) ?? 0;
@@ -19,7 +18,7 @@ export function SpaceForm({ space, onClose }: { space?: Space; onClose: () => vo
   // Until one is picked, the icon follows the name as it is typed.
   const [icon, setIcon] = useState<SpaceIconKey | undefined>(knownSpaceIcon(space?.icon));
   const shown = icon ?? guessSpaceIcon(name);
-  // Undefined: not said yet, so nothing is filtered. A list, even an empty one, filters.
+  // Undefined: not said yet, so your own kit (Profile) is used. A list, even an empty one, filters.
   const [kit, setKit] = useState<EquipmentKey[] | undefined>(kitOf(space));
   const save = async () => {
     const n = name.trim();
@@ -42,27 +41,13 @@ export function SpaceForm({ space, onClose }: { space?: Space; onClose: () => vo
           hint={icon ? undefined : 'Guessed from the name'}
         />
       </div>
-      <div className="field">
-        <span>Equipment here</span>
-        <MultiChips ariaLabel="Equipment here" options={KIT} value={kit ?? []} onChange={setKit} label={equipmentLabel} />
-        <span className="sub" style={{ fontWeight: 400 }}>
-          {kit === undefined
-            ? 'Not set: every exercise counts as possible here.'
-            : kit.length
-              ? 'Exercises that need anything else are filtered out of routines here.'
-              : 'Bodyweight only: exercises that need kit are filtered out.'}
-        </span>
-        <div className="inline">
-          <button type="button" className="btn small ghost" onClick={() => setKit([...KIT])}>
-            All of it
-          </button>
-          {kit !== undefined && (
-            <button type="button" className="btn small ghost" onClick={() => setKit(kit.length ? [] : undefined)}>
-              {kit.length ? 'Bodyweight only' : "Don't filter"}
-            </button>
-          )}
-        </div>
-      </div>
+      <KitField
+        label="Equipment here"
+        value={kit}
+        onChange={setKit}
+        unset="Not set: goes by the kit in your profile."
+        some="Exercises that need anything else are filtered out of routines here."
+      />
       <div className="field">
         <span>Colour</span>
         {/* The six post-it papers. The space stores the paper's strong colour, as before. */}

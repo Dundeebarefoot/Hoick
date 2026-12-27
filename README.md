@@ -10,6 +10,7 @@ A phone-first training log that installs to the home screen and works offline.
 - **GPS tracking** for runs, walks and rides: a live map (Leaflet and OpenStreetMap), time, distance, pace and splits, with GPX import and export.
 - **Passes**: keep a gym entry code one tap from Today, with a scanner for QR codes and barcodes.
 - **Progress** and a **calendar** under Plan: weekly volume, records, personal bests and consistency.
+- **Profile** for the kit you have, so the exercise lists show only what you can do with it, and your body weight.
 - **Library** for your own notes, about 1,000 built-in exercises to filter by body part and kit (traps, with only kettlebells), classic routines to copy and change, plus "Ask Claude" buttons that copy the relevant context and open your Claude Project.
 
 ## Where your data lives

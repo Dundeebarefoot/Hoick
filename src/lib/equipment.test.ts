@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { guessNeeds, kitList, missingIn, needsOf } from './equipment';
+import { guessNeeds, kitList, missingFrom, missingIn, needsOf, readMyKit } from './equipment';
 import { TimerIcon } from '../icons';
 import { MODE_LABEL, type TimerMode } from './timer';
 
@@ -62,6 +62,13 @@ describe('what a space can do', () => {
     const trap = { name: 'Trap bar deadlift', needs: ['trapbar'] };
     expect(missingIn(trap, { equipment: old })).toEqual([]);
     expect(missingIn(trap, { equipment: old.slice(1) })).toEqual(['trapbar']);
+  });
+
+  it('holds back by the kit you have, once you have said', () => {
+    expect(missingFrom(rdl, readMyKit(undefined))).toEqual([]);
+    expect(missingFrom(rdl, readMyKit(['kettlebell']))).toEqual(['barbell']);
+    expect(missingFrom(goblet, readMyKit(['kettlebell', 'nonsense']))).toEqual([]);
+    expect(missingFrom(bird, readMyKit([]))).toEqual([]);
   });
 
   it('lists kit in words', () => {

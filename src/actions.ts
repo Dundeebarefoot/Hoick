@@ -7,6 +7,7 @@ import { daysChange, daysIn, daysOn, letterOf, readWeeks, setLetter, WEEKS_KEY, 
 import { isoDate, weekStart, weekdayIndex } from './lib/dates';
 import { builtInById, builtInFor, isBuiltIn } from './lib/library';
 import type { Classic } from './data/routines';
+import { MY_KIT_KEY, readMyKit, type EquipmentKey } from './lib/equipment';
 import { activityOf, type ActivityKey } from './lib/activities';
 import type { TimerSpec } from './lib/timer';
 import { CLAUDE_URL_KEY, copyText, normaliseClaudeUrl } from './lib/claude';
@@ -15,6 +16,9 @@ import { useFeedback } from './ui';
 export async function getSetting<T>(key: string): Promise<T | undefined> {
   return (await db.settings.get(key))?.value as T | undefined;
 }
+
+/** The kit you have, from your profile. Undefined until you choose it. */
+export const getMyKit = async (): Promise<EquipmentKey[] | undefined> => readMyKit(await getSetting(MY_KIT_KEY));
 
 export async function setSetting(key: string, value: unknown): Promise<void> {
   await db.settings.put({ key, value });

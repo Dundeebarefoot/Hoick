@@ -101,9 +101,19 @@ export function kitOf(space: { equipment?: string[] } | undefined): EquipmentKey
  * holds nothing back: every exercise is possible there.
  */
 export function missingIn(e: Guessable & { needs?: string[] }, space: { equipment?: string[] } | undefined): EquipmentKey[] {
-  const kit = kitOf(space);
+  return missingFrom(e, kitOf(space));
+}
+
+/** What an exercise needs that is not in this kit. No kit said yet (undefined) holds nothing back. */
+export function missingFrom(e: Guessable & { needs?: string[] }, kit: readonly EquipmentKey[] | undefined): EquipmentKey[] {
   return kit ? needsOf(e).filter((k) => !kit.includes(k)) : [];
 }
+
+/** The setting that holds the kit you have, chosen on the Profile page. */
+export const MY_KIT_KEY = 'myKit';
+
+/** The kit you have, as saved: undefined until it is chosen, and then exercises are not held back. */
+export const readMyKit = (value: unknown): EquipmentKey[] | undefined => (Array.isArray(value) ? knownEquipment(value as string[]) : undefined);
 
 /** "Barbell and bench". */
 export function kitList(keys: readonly string[]): string {

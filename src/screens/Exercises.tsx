@@ -13,10 +13,10 @@ import {
 import { niceDate } from '../lib/dates';
 import { buildExerciseContext } from '../lib/claude';
 import { loggedLine } from '../lib/method';
-import { ownExercise, useAskClaude } from '../actions';
+import { getMyKit, ownExercise, useAskClaude } from '../actions';
 import { builtInById, builtInFor, findExercises, isBuiltIn, isFiltering, wholeLibrary, worksOf } from '../lib/library';
 import { MUSCLE_KEYS, muscleLabel, muscleList } from '../lib/muscles';
-import { ExerciseFilter, ExerciseRows, SomeRows, useFilter } from './ExerciseFilter';
+import { ExerciseFilter, ExerciseRows, KitLine, SomeRows, useFilter } from './ExerciseFilter';
 import { CATEGORIES, CATEGORY_LABEL, categoryOf, guessCategory, type ExerciseCategory } from '../lib/categories';
 import { MOVEMENTS, MOVEMENT_LABEL, guessedMovementOf, movementOf } from '../lib/movement';
 import { canUseBodyWeight, guessBodyweight, shownAs, usesBodyWeight, type ShownAs } from '../lib/bodyweight';
@@ -26,7 +26,7 @@ import { LineChart } from '../charts';
 import { Chips, Field, FoldCard, Icon, IconPicker, MultiChips, Page, SectionTitle, Sheet, useFeedback } from '../ui';
 import { guessExercisePicture, pictureOf } from '../lib/activities';
 import { EXERCISE_PICTURE_OPTIONS } from '../icons';
-import { EQUIPMENT, equipmentLabel, kitList, needsOf } from '../lib/equipment';
+import { EQUIPMENT, equipmentLabel, kitList, missingFrom, needsOf } from '../lib/equipment';
 
 const nonEmpty = <T,>(list: T[]): T[] | undefined => (list.length ? list : undefined);
 
@@ -44,18 +44,38 @@ function recallOpen(): ExerciseCategory[] {
 
 /** The search on the Exercises screen, kept while the app is open so Back from an exercise returns to it. */
 let lastSearch = '';
+/** Whether it was showing exercises beyond your kit, kept the same way. */
+let lastShowAll = false;
 
 /** Every exercise, your own and the built-in ones: by section, or narrowed by a search, body part or kit. */
 export function ExerciseList() {
   const nav = useNavigate();
   const own = useLiveQuery(() => db.exercises.toArray(), []);
-  const exercises = useMemo(() => (own ? wholeLibrary(own) : []), [own]);
+  // Null once looked up and not chosen.
+  const mine = useLiveQuery(async () => (await getMyKit()) ?? null, []);
+  const everything = useMemo(() => (own ? wholeLibrary(own) : []), [own]);
+  const [showAll, setShowAll] = useState(lastShowAll);
   const [q, setSearch] = useState(lastSearch);
   const [filter, setFilter] = useFilter('exercises');
   const [open, setOpen] = useState(recallOpen);
   const needle = q.trim();
+  // Only what your kit can do. Kit picked in the filter is what you have to hand, so it is used instead.
+  const held = !!mine && !filter.kit.length;
+  const exercises = useMemo(
+    () => (mine && held && !showAll ? everything.filter((e) => !missingFrom(e, mine).length) : everything),
+    [everything, mine, held, showAll],
+  );
   const found = useMemo(() => findExercises(exercises, needle, filter), [exercises, needle, filter]);
-  if (!own) return null;
+  const heldBack = useMemo(() => {
+    if (exercises === everything) return 0;
+    const all = findExercises(everything, needle, filter);
+    return all.main.length + all.also.length - found.main.length - found.also.length;
+  }, [everything, exercises, needle, filter, found]);
+  if (!own || mine === undefined) return null;
+  const toggleAll = () => {
+    lastShowAll = !showAll;
+    setShowAll(lastShowAll);
+  };
   const setQ = (text: string) => {
     lastSearch = text;
     setSearch(text);
@@ -102,9 +122,10 @@ export function ExerciseList() {
       }
     >
       <input className="input" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} />
-      <ExerciseFilter value={filter} onChange={setFilter} />
+      <ExerciseFilter value={filter} onChange={setFilter} kit={showAll ? undefined : (mine ?? undefined)} />
+      {held && <KitLine showAll={showAll} heldBack={heldBack} onToggle={toggleAll} />}
       {needle || isFiltering(filter) ? (
-        <ExerciseRows key={JSON.stringify([needle, filter])} main={found.main} also={found.also} row={row} />
+        <ExerciseRows key={JSON.stringify([needle, filter])} main={found.main} also={found.also} row={row} empty={heldBack ? 'No matches with your kit.' : undefined} />
       ) : (
         sections.map(({ c, list }) => {
           const isOpen = open.includes(c);
@@ -150,7 +171,7 @@ function ProgressCard({ sessions, measure, bodyWeight }: { sessions: ExerciseSes
   const nav = useNavigate();
   const timed = sessions.some((s) => s.sets.some((x) => x.seconds != null && x.metres));
   const all = sessions.flatMap((s) => s.sets);
-  // A workload needs a body weight: the one in Settings, or one saved with the sets.
+  // A workload needs a body weight: the one in Profile, or one saved with the sets.
   const known = bodyWeight ?? all.find((x) => x.bodyWeight)?.bodyWeight;
   const options = metricsFor(measure, { bodyWeight: known, timed, added: all.some((x) => x.weight) });
   const [chosen, setMetric] = useState<Metric>(options[0]);
@@ -204,8 +225,8 @@ function ProgressCard({ sessions, measure, bodyWeight }: { sessions: ExerciseSes
       {(measure === 'reps' || measure === 'bodyweight') && !known && (
         <p className="sub">
           Charted as total reps. Add body weight in{' '}
-          <Link className="link" to="/settings">
-            Settings
+          <Link className="link" to="/profile">
+            Profile
           </Link>{' '}
           for workload.
         </p>

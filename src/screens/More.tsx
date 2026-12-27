@@ -11,6 +11,7 @@ const PLACES = [
   { to: '/plan', label: 'Plan', icon: Icon.plan },
   { to: '/review', label: 'Review', icon: Icon.chart },
   { to: '/library', label: 'Library', icon: Icon.library },
+  { to: '/profile', label: 'Profile', icon: Icon.person },
   { to: '/settings', label: 'Settings', icon: Icon.settings },
 ];
 

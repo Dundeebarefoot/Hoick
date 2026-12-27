@@ -23,6 +23,7 @@ import TimerScreen, { SavedTimers } from './screens/TimerScreen';
 import { Library, NoteScreen } from './screens/Library';
 import Settings from './screens/Settings';
 import More from './screens/More';
+import Profile from './screens/Profile';
 import History from './screens/History';
 import Calendar from './screens/Calendar';
 import PlanWorkspace from './screens/PlanWorkspace';
@@ -75,7 +76,7 @@ const PHONE_TABS = [
     to: '/more',
     label: 'More',
     icon: Icon.more,
-    owns: /^\/(more|settings|plan|programme\/|space\/|routine\/|review|progress|history|calendar|exercise|classics|library|note\/)/,
+    owns: /^\/(more|settings|profile|plan|programme\/|space\/|routine\/|review|progress|history|calendar|exercise|classics|library|note\/)/,
   },
 ];
 
@@ -159,6 +160,7 @@ function AppRoutes() {
       <Route path="/library" element={<Library />} />
       <Route path="/note/:id" element={<NoteScreen />} />
       <Route path="/settings" element={<Settings />} />
+      <Route path="/profile" element={<Profile />} />
       <Route path="/more" element={<More />} />
       <Route path="/pass" element={<Passes />} />
       <Route path="/track/:id" element={<TrackScreen />} />

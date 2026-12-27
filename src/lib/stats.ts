@@ -188,7 +188,7 @@ export const BODY_WEIGHT_KEY = 'body-weight';
 
 /** What a metric needs beyond the sets themselves. */
 export interface MetricContext {
-  /** The body weight in Settings, in kg: makes a workload for bodyweight exercises. */
+  /** The body weight in Profile, in kg: makes a workload for bodyweight exercises. */
   bodyWeight?: number;
 }
 
@@ -216,7 +216,7 @@ export function metricsFor(measure: ShownAs, ctx: MetricContext & { timed?: bool
 /**
  * A session's workload: the weight moved, summed over every set (weight × reps). For a bodyweight
  * exercise it counts the body weight plus anything added (`effectiveLoad`): the body weight saved with
- * the set, else the one in Settings. With neither, there is no workload.
+ * the set, else the one in Profile. With neither, there is no workload.
  */
 export function workload(sets: SetEntry[], measure: Measure, ctx: MetricContext = {}): number | undefined {
   if (measure === 'weight_reps') return sum(sets.map((s) => setVolume(s) || undefined));

@@ -797,6 +797,12 @@ export const Icon = {
       <path d="M5 4h4v16H5zM10.5 4h4v16h-4zM16 6l3.5-1 3 13.5-3.5 1z" transform="translate(-1.5 0)" />
     </svg>
   ),
+  person: (
+    <svg viewBox="0 0 24 24" {...stroke}>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5" />
+    </svg>
+  ),
   settings: (
     <svg viewBox="0 0 24 24" {...stroke}>
       <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />

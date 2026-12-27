@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from 'react';
 import type { Exercise } from '../db/schema';
-import { EQUIPMENT, equipmentLabel } from '../lib/equipment';
+import { EQUIPMENT, equipmentLabel, type EquipmentKey } from '../lib/equipment';
 import { NO_FILTER, type Filter, type KitChoice } from '../lib/library';
 import { MOVEMENT_LABEL, MOVEMENTS, type Movement } from '../lib/movement';
 import { MUSCLE_KEYS, muscleLabel } from '../lib/muscles';
 import { Icon, MultiChips } from '../ui';
 
-const KIT: KitChoice[] = ['none', ...EQUIPMENT.map((e) => e.key)];
+const ALL_KIT: KitChoice[] = ['none', ...EQUIPMENT.map((e) => e.key)];
 const kitLabel = (k: KitChoice): string => (k === 'none' ? 'No kit' : equipmentLabel(k));
 // "Other" says little as a filter: swings, carries, complexes and cardio are what is in it.
 const groupLabel = (g: Movement): string => (g === 'other' ? 'Whole body' : MOVEMENT_LABEL[g]);
@@ -25,8 +25,12 @@ export function useFilter(screen?: string): [Filter, (f: Filter) => void] {
   ];
 }
 
-/** Two buttons, Body part and Kit, that each open their chips. A button says what is picked. */
-export function ExerciseFilter({ value, onChange }: { value: Filter; onChange: (f: Filter) => void }) {
+/**
+ * Two buttons, Body part and Kit, that each open their chips. A button says what is picked. With `kit`
+ * (what there is to use) only that is offered, and anything already picked.
+ */
+export function ExerciseFilter({ value, onChange, kit: have }: { value: Filter; onChange: (f: Filter) => void; kit?: readonly EquipmentKey[] }) {
+  const offered = have ? ALL_KIT.filter((k) => k === 'none' || have.includes(k) || value.kit.includes(k)) : ALL_KIT;
   const [open, setOpen] = useState<'body' | 'kit'>();
   const body = [...value.groups.map(groupLabel), ...value.muscles.map(muscleLabel)];
   const kit = value.kit.map(kitLabel);
@@ -58,10 +62,21 @@ export function ExerciseFilter({ value, onChange }: { value: Filter; onChange: (
       )}
       {open === 'kit' && (
         <div className="card stack filter-panel">
-          <MultiChips ariaLabel="Kit" options={KIT} value={value.kit} onChange={(k) => onChange({ ...value, kit: k })} label={kitLabel} />
+          <MultiChips ariaLabel="Kit" options={offered} value={value.kit} onChange={(k) => onChange({ ...value, kit: k })} label={kitLabel} />
         </div>
       )}
     </div>
+  );
+}
+
+/** One line that says the list is held to a kit, and switches that off and on. `place` is the space's name; without it, the kit is yours. */
+export function KitLine({ place, showAll, heldBack, onToggle }: { place?: string; showAll: boolean; heldBack: number; onToggle: () => void }) {
+  return (
+    <button type="button" className="kit-filter" onClick={onToggle}>
+      {showAll
+        ? `Showing all. Show only ${place ? `${place} kit` : 'your kit'}`
+        : `Only ${place ? `what ${place} has kit for` : 'your kit'}${heldBack ? `. Show ${heldBack} more` : ''}`}
+    </button>
   );
 }
 

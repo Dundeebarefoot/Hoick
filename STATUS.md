@@ -3,6 +3,20 @@
 Last updated 27 December 2026. Work happens on `further-development`;
 pushing it to `main` publishes the app (see `CLAUDE.md`).
 
+## 27 December 2026: Profile, and the armour building complex
+
+- **Profile** (More → Profile, and at the top of Settings) holds the kit you
+  have and your body weight, which moved from Settings. With kit ticked, the
+  exercise list and every exercise picker show only what it can do; one line
+  under the filters shows the rest. A space with its own kit goes by that
+  instead. Saved as the setting `myKit`, so it is in backups and sync.
+- The armour building complex is now one of the built-in exercises (2 double
+  cleans, 1 double press, 3 double front squats). It used to be there only as
+  someone's own exercise, so a fresh install lacked it.
+
+Checked in the dev preview at 375 px. Not on the phone. To try: tick your kit
+in Profile, then Today "+" → Single exercise.
+
 ## 27 December 2026: moving to Cloudflare
 
 The app is set up to publish to https://hoick.lowroot.workers.dev as well as

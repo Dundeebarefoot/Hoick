@@ -247,7 +247,7 @@ export interface SetEntry {
   /** How many implements the weight is per: 2 for a pair of 16 kg kettlebells. */
   count?: number;
   /**
-   * For a body weight exercise: the body weight in Settings when the set was logged, so changing
+   * For a body weight exercise: the body weight in Profile when the set was logged, so changing
    * the setting later does not rewrite it. `weight` is then what was added (below 0 for a band).
    */
   bodyWeight?: number;

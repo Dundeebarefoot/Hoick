@@ -488,7 +488,7 @@ export default function TimerScreen() {
         <Running />
       ) : (
         <div className="kind-tiles">
-          <button type="button" className="kind-tile dark" aria-label="Start stopwatch" onClick={() => run({ mode: 'stopwatch' }, 'Stopwatch')}>
+          <button type="button" className="kind-tile" aria-label="Start stopwatch" onClick={() => run({ mode: 'stopwatch' }, 'Stopwatch')}>
             <span className="kt-ico">{TimerIcon.stopwatch}</span>
             <span>{MODE_LABEL.stopwatch}</span>
           </button>
@@ -498,19 +498,9 @@ export default function TimerScreen() {
               <span>{MODE_LABEL[mode]}</span>
             </button>
           ))}
-          <button
-            type="button"
-            className="kind-tile"
-            aria-label={count ? `Saved: ${count} timer${count === 1 ? '' : 's'}` : 'Saved'}
-            onClick={() => nav('/timer/saved')}
-          >
+          <button type="button" className="kind-tile" onClick={() => nav('/timer/saved')}>
             <span className="kt-ico">{SavedTimersIcon}</span>
             <span>Saved</span>
-            {!!count && (
-              <b className="kt-count" aria-hidden="true">
-                {count}
-              </b>
-            )}
           </button>
         </div>
       )}

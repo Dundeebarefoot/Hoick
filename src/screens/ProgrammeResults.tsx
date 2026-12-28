@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { programmePath } from '../lib/schedule';
 import { Link, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/schema';
@@ -36,7 +37,7 @@ export default function ProgrammeResults() {
   const { programme: p, progress, weeks, lifts } = data;
   const moved = weeks.reduce((a, w) => a + w.volume, 0);
   return (
-    <Page title="Results" kicker={p.name} back={`/programme/${id}`}>
+    <Page title="Results" kicker={p.name} back={programmePath(id)}>
       <div className="stat-grid">
         <div className="stat">
           <b>

@@ -676,6 +676,11 @@ export const Icon = {
       <path d="M5 12h14M13 6l6 6-6 6" />
     </svg>
   ),
+  up: (
+    <svg viewBox="0 0 24 24" {...bold}>
+      <path d="M12 19V5M6 11l6-6 6 6" />
+    </svg>
+  ),
   chevDown: (
     <svg viewBox="0 0 24 24" {...bold}>
       <path d="M6 9.5l6 6 6-6" />

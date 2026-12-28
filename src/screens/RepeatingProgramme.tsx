@@ -5,7 +5,9 @@ import { db, type Programme } from '../db/schema';
 import { copyProgramme, deleteProgramme, ensureSpace, getWeeks, newRoutine } from '../actions';
 import { activityOf } from '../lib/activities';
 import { displayColour } from '../lib/colours';
-import { routinesOf } from '../lib/schedule';
+import { routinesOf, programmePath } from '../lib/schedule';
+import { isoDate } from '../lib/dates';
+import { inTurns, nextInTurn, turnDaysOf } from '../lib/turns';
 import { weeksLabel } from '../lib/weeks';
 import { useSessionLength } from '../useSessionLength';
 import { useSwitchProgramme } from '../useSwitchProgramme';
@@ -13,6 +15,8 @@ import { ActivityIcon } from '../icons';
 import { Field, Icon, Page, SectionTitle, Sheet, useBusy, useFeedback } from '../ui';
 import { RoutinePicker } from './RoutinePicker';
 import { WeekBoard } from './WeekBoard';
+
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 /** A programme that is the same every week (`/programme/:id`): whether it is in use, its week, and its routines. */
 export function RepeatingProgramme({ programme: p }: { programme: Programme }) {
@@ -26,11 +30,21 @@ export function RepeatingProgramme({ programme: p }: { programme: Programme }) {
   const data = useLiveQuery(async () => {
     const [spaces, routines, programmes, weeks] = await Promise.all([db.spaces.orderBy('order').toArray(), db.routines.toArray(), db.programmes.toArray(), getWeeks()]);
     const ids = routines.filter((r) => r.programmeId === p.id).map((r) => r.id);
-    return { spaces, routines, programmes, weeks, logged: await db.workouts.where('routineId').anyOf(ids).count() };
+    return { spaces, routines, programmes, weeks, workouts: await db.workouts.where('routineId').anyOf(ids).toArray() };
   }, [p.id]);
   if (!data) return null;
-  const { spaces, routines, programmes, weeks, logged } = data;
+  const { spaces, routines, programmes, weeks, workouts } = data;
+  const logged = workouts.length;
   const mine = routinesOf(p, routines);
+  const turns = inTurns(p);
+  const training = turnDaysOf(p);
+  const next = turns ? nextInTurn(mine, workouts, isoDate()) : undefined;
+  /** To turns: the days it had become the training days. Back again, the routines' own days still stand. */
+  const setTurns = (on: boolean) =>
+    db.programmes.update(p.id, {
+      turns: on || undefined,
+      ...(on && !training.length ? { turnDays: [...new Set(mine.flatMap((r) => [...(r.days ?? []), ...((weeks && r.daysB) ?? [])]))].sort((a, b) => a - b) } : {}),
+    });
   const spaceById = new Map(spaces.map((s) => [s.id, s]));
   const spaceId = async () => (spaceById.has(p.spaceId) ? p.spaceId : ensureSpace());
 
@@ -67,13 +81,45 @@ export function RepeatingProgramme({ programme: p }: { programme: Programme }) {
           {p.active ? 'Pause' : 'Use this programme'}
         </button>
         {logged > 0 && (
-          <Link className="btn" to={`/programme/${p.id}/results`}>
+          <Link className="btn" to={`${programmePath(p.id)}/results`}>
             Results
           </Link>
         )}
       </div>
 
-      <WeekBoard routines={routinesOf(p, routines, true)} spaces={spaces} weeks={weeks} programme={p} />
+      {(mine.length > 1 || turns) && (
+        <div className="seg" role="group" aria-label="How the days are set">
+          {[true, false].map((on) => (
+            <button key={String(on)} type="button" className={turns === on ? 'on' : undefined} aria-pressed={turns === on} onClick={() => turns !== on && void setTurns(on)}>
+              {on ? 'In turn' : 'Fixed days'}
+            </button>
+          ))}
+        </div>
+      )}
+      {turns ? (
+        <div className="field">
+          <div className="re-days" role="group" aria-label="Training days">
+            {DAYS.map((day, d) => {
+              const on = training.includes(d);
+              return (
+                <button
+                  key={day}
+                  type="button"
+                  className={`re-day${on ? ' on' : ''}`}
+                  aria-pressed={on}
+                  aria-label={day}
+                  onClick={() => void db.programmes.update(p.id, { turnDays: on ? training.filter((x) => x !== d) : [...training, d].sort((a, b) => a - b) })}
+                >
+                  {day[0]}
+                </button>
+              );
+            })}
+          </div>
+          <p className="sub">Miss one and it waits for the next training day.</p>
+        </div>
+      ) : (
+        <WeekBoard routines={routinesOf(p, routines, true)} spaces={spaces} weeks={weeks} programme={p} />
+      )}
 
       <SectionTitle
         action={
@@ -92,8 +138,9 @@ export function RepeatingProgramme({ programme: p }: { programme: Programme }) {
               <span className="space-ico">{ActivityIcon[activityOf(undefined, r, { programme: p.name, space: space?.name })]}</span>
               <div className="grow">
                 <div className="title">{r.name}</div>
-                <div className="sub">{[weeksLabel(r, weeks), lengthOf(r.items, r.id, r)].filter(Boolean).join(' · ') || 'No exercises yet'}</div>
+                <div className="sub">{[!turns && weeksLabel(r, weeks), lengthOf(r.items, r.id, r)].filter(Boolean).join(' · ') || 'No exercises yet'}</div>
               </div>
+              {r === next && mine.length > 1 && <span className="badge">Next</span>}
               {Icon.chevRight}
             </Link>
           );
@@ -132,7 +179,7 @@ export function RepeatingProgramme({ programme: p }: { programme: Programme }) {
             onClick={run(async () => {
               const id = await copyProgramme(p);
               setEditing(false);
-              nav(`/programme/${id}`);
+              nav(programmePath(id));
             })}
           >
             Duplicate

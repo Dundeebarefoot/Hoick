@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { programmePath } from '../lib/schedule';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/schema';
@@ -55,7 +56,7 @@ export default function SpaceScreen() {
   };
 
   const addProgramme = async () => {
-    nav(`/programme/${await newProgramme({ spaceId: id })}`);
+    nav(programmePath(await newProgramme({ spaceId: id })));
   };
 
   const remove = async () => {
@@ -89,7 +90,7 @@ export default function SpaceScreen() {
               {programmes.map((p) => {
                 const prog = programmeProgress(p, workouts);
                 return (
-                  <Link key={p.id} to={`/programme/${p.id}`} className="row">
+                  <Link key={p.id} to={programmePath(p.id)} className="row">
                     <div className="grow">
                       <div className="title">{p.name}</div>
                       <div className="sub">

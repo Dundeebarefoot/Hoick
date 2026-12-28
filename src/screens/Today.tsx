@@ -6,8 +6,9 @@ import { isDeload, lightItem } from '../lib/deload';
 import { dayMonth, parseIso, weekRangeLabel, weekStart, weekdayIndex, weekdayLong } from '../lib/dates';
 import { activityLabel, activityOf, knownActivity, type ActivityKey as Activity } from '../lib/activities';
 import { cardLine, nextUpIndex, oneOffs, sessionPath, todaysCells, weekStrip, type StripDay } from '../lib/today';
+import { anyDays, withTurns } from '../lib/turns';
 import { weekTitle } from '../lib/weeks';
-import { offSchedule } from '../lib/schedule';
+import { offSchedule, programmePath } from '../lib/schedule';
 import { getWeeks, startWorkout } from '../actions';
 import { useToday } from '../useToday';
 import { InstallRow, installIcon } from '../install';
@@ -135,7 +136,9 @@ export default function Today() {
   }, []);
 
   if (!data) return null;
-  const { spaces, routines, workouts, weeks, programmes } = data;
+  const { spaces, workouts, weeks, programmes } = data;
+  // Programmes taken in turn have their days worked out from what has been done.
+  const routines = withTurns(data.routines, programmes, workouts, weekStart(today), today);
   const spaceById = new Map(spaces.map((s) => [s.id, s]));
   const routineById = new Map(routines.map((r) => [r.id, r]));
   // The active programmes' sessions for today that are not started yet. Once started, one is a
@@ -155,7 +158,7 @@ export default function Today() {
   // A fresh install: nothing planned and nothing ever logged.
   const firstRun = !routines.length && !workouts.length;
   // Routines, but none on any day: an empty Today is a step not taken yet, not a day of rest.
-  const noDays = !programmes.some((p) => p.active && !p.repeats) && !routines.some((r) => !off.has(r.id) && (r.days?.length || r.daysB?.length));
+  const noDays = !programmes.some((p) => p.active && !p.repeats) && !anyDays(routines, programmes, off);
 
   // The next one to do is taped on: the session already going, else the first not started.
   const taped = nextUpIndex([...cells.map((c) => c.state), ...due.map(() => 'open' as const), ...extras.map((w) => (w.status === 'done' ? 'done' : 'resume'))]);
@@ -217,7 +220,8 @@ export default function Today() {
 
         <div className="today-cards">
           {cells.map((c, i) => {
-            const space = spaceById.get(c.routine.spaceId);
+            // Its place today, which a session can change for the day.
+            const space = spaceById.get(c.workout?.spaceId ?? c.routine.spaceId);
             const a = activityOf(undefined, c.routine, { space: space?.name });
             // A session already going opens like a one-off; a one-exercise routine not started yet
             // starts on the tap and opens its exercise; anything else shows the routine's list.
@@ -254,7 +258,7 @@ export default function Today() {
             const length = slot.targetMinutes ? `${slot.targetMinutes} min` : lengthOf(planned, routine?.id, { logStyle: routine?.logStyle, deload: isDeload(p, slot.week) });
             return card(
               `${p.id}:${slot.week}-${slot.day}`,
-              `/programme/${p.id}`,
+              programmePath(p.id),
               slot.title,
               a,
               'open',

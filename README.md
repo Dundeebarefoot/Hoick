@@ -2,11 +2,11 @@
 
 A phone-first training log that installs to the home screen and works offline.
 
-- **Plan** shows your programmes as cards: the ones in use fill your week, the rest wait with their results kept. One tap switches. Start a new one from scratch or from a preset such as Starting Strength or the Recommended Routine.
+- **Plan** shows your programmes by name, with a tick on the ones in use; the rest wait with their results kept. One tap switches. Start a new one from scratch or from a preset such as Starting Strength or the Recommended Routine: pick the place, and swap whatever it has no equipment for.
 - **Places** (home, gym, outdoors, pool — or your own) say what equipment you have where. Switch one off and what only it can do is left out.
 - **Routines** are logged either set by set (weight × reps, with last time shown) or as a tick-off session (minutes, effort, notes, and how your back or another part feels if you ask for it). Sets can be added or removed as you go, exercises reordered, swapped, added or dropped (a swap, add or drop asks "Today only" or "Routine too", so the routine can follow what you actually do). A swap offers three that work the same muscles with the equipment you have, easier, similar and harder where that is known. About how long a session takes shows before you start. The bar across the top jumps between exercises. Routines handle ladders, left/right sets, supersets and complexes.
 - **Programmes** hold routines that repeat every week, or lay sessions out week by week and put the next one on the Today screen. Weeks can be copied or repeated, days moved, and whole programmes duplicated. Any week can be a deload (half the sets). Pause one, switch to another and pick it up later; each keeps its results.
-- **Week A and Week B** (optional): two weekly schedules that take turns every Monday, as tabs at the top of Plan. One tap makes this week A or B.
+- **Week A and Week B** (optional): two weekly schedules that take turns every Monday, as tabs in a programme with fixed days. One tap makes this week A or B.
 - **Timer** with saved, editable timers: intervals (rounds, sets of rounds, warm-up, cool-down), EMOM, AMRAP, countdown and a stopwatch, with the screen kept awake.
 - **GPS tracking** for runs, walks and rides: a live map (Leaflet and OpenStreetMap), time, distance, pace and splits, with GPX import and export.
 - **Passes**: keep a gym entry code one tap from Today, with a scanner for QR codes and barcodes. Both can be buttons in the bottom bar (More → Bottom bar).

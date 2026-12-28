@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { programmePath } from '../lib/schedule';
 import { Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Workout } from '../db/schema';
@@ -124,7 +125,7 @@ export default function Calendar() {
           </Link>
         ))}
         {dayPlanned.map((p) => (
-          <Link key={`${p.programme.id}${p.slot.week}-${p.slot.day}`} to={`/programme/${p.programme.id}`} className="row">
+          <Link key={`${p.programme.id}${p.slot.week}-${p.slot.day}`} to={programmePath(p.programme.id)} className="row">
             <span className="dot" style={{ ['--space' as string]: color.get(p.programme.spaceId) }} />
             <div className="grow">
               <div className="title">{p.slot.title}</div>

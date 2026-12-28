@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import type { Exercise, Space, Workout } from '../db/schema';
+import type { Exercise, Space } from '../db/schema';
 import { getMyKit, ownExercise } from '../actions';
 import { ExercisePicture } from '../icons';
 import { pictureOf } from '../lib/activities';
@@ -14,19 +14,27 @@ import { ExercisePicker } from './RoutineEdit';
  * list. With nothing much like it, the list opens at once.
  */
 export function SwapSheet({
-  workout,
+  ids,
+  spaceId,
   exercise,
   exercises,
   space,
+  original,
+  onOriginal,
   onPick,
   onClose,
 }: {
-  workout: Workout;
+  /** The exercises already in the session, which are not offered again. */
+  ids: string[];
+  spaceId?: string;
   /** The exercise to replace. */
   exercise: Exercise;
   /** All your own exercises. */
   exercises: Exercise[];
   space?: Space;
+  /** Already swapped: the name of what was there first, and going back to it. */
+  original?: string;
+  onOriginal?: () => void;
   onPick: (e: Exercise) => void;
   onClose: () => void;
 }) {
@@ -36,14 +44,13 @@ export function SwapSheet({
   const mine = useLiveQuery(async () => (await getMyKit()) ?? null, []);
   const choices = useMemo(() => {
     if (mine === undefined) return undefined;
-    const ids = workout.items.map((i) => i.exerciseId);
     const kit = kitForSwap(kitOf(space), mine ?? undefined, exercises.filter((e) => ids.includes(e.id)));
     return swapsFor(exercise, exercises, kit, ids);
-  }, [mine, workout.items, space, exercises, exercise]);
+  }, [mine, ids.join(), space, exercises, exercise]);
 
   if (!choices) return null;
   if (all || !choices.length) {
-    return <ExercisePicker spaceId={workout.spaceId} title="Swap exercise" onClose={() => (choices.length ? setAll(false) : onClose())} onPick={onPick} />;
+    return <ExercisePicker spaceId={spaceId} title="Swap exercise" onClose={() => (choices.length ? setAll(false) : onClose())} onPick={onPick} />;
   }
   const pick = run(async (e: Exercise) => onPick(await ownExercise(e)));
   return (
@@ -60,6 +67,11 @@ export function SwapSheet({
           </button>
         ))}
       </div>
+      {original && (
+        <button type="button" className="btn block" onClick={onOriginal}>
+          Back to {original.toLowerCase()}
+        </button>
+      )}
       <button type="button" className="btn block" onClick={() => setAll(true)}>
         All exercises
         {Icon.chevRight}

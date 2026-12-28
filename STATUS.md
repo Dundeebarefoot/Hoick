@@ -3,6 +3,29 @@
 Last updated 28 December 2026. Work happens on `further-development`;
 pushing it to `main` publishes the app (see `CLAUDE.md`).
 
+## 28 December 2026: simpler Plan, presets by place, programmes in turn
+
+- **Plan** shows each programme's name, with a tick in the corner when it is in use.
+  All else is inside; the computer's wide window is the same now, and opens a
+  routine beside its programme's others. "My week" used to open Today: its id starts with "#", which
+  an address cuts off, so links go through `programmePath` (`src/lib/schedule.ts`).
+- **New programme** starts with the place. Presets it can do are listed; the rest
+  sit under "Needs a swap" with how many. In a preset, tap an exercise to swap it,
+  or swap all the place can't do at once. It is saved as your own version.
+- **In turn** (`src/lib/turns.ts`): a programme with several routines takes them one
+  after another on its training days, so a missed one waits. Presets with more than
+  one session start this way and no longer switch on Week B; any programme can
+  change between "In turn" and "Fixed days" on its page. GZCLP is now three days a
+  week, as its author wrote it. Programmes added before this keep fixed days.
+- **↑** beside an exercise when every set last time reached the top of its reps
+  (`readyToGoUp`, `src/lib/shortfall.ts`).
+- **Today at** (a session's ⋯): another place, for today only. What it has no
+  equipment for is swapped, and coming back swaps it back (`src/lib/elsewhere.ts`).
+- **Timer**: the stopwatch tile looks like the others; no count on Saved.
+
+Checked in a desktop browser at 375 px, not on a phone. To try: open "My week" and
+rename it; New programme → Home → Needs a swap; ⋯ in a session → Today at.
+
 ## 28 December 2026: Plan by programme, the "+" screens, places
 
 - **Plan** is a card per programme. The round button puts it on the week or takes

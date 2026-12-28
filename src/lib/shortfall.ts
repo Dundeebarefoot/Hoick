@@ -18,6 +18,25 @@ export function leastReps(text: string | undefined): number | undefined {
   return m ? Number(m[1]) : undefined;
 }
 
+/** The most reps a target asks for: "8–12" → 12, "5" → 5. */
+function mostReps(text: string | undefined): number | undefined {
+  const least = leastReps(text);
+  return least && Number(/[-–]\s*(\d+)/.exec(text!)?.[1] ?? least);
+}
+
+/**
+ * Whether an exercise is ready for more: last time, every planned set reached the top of its reps. Only for
+ * plain sets of reps; a timed format, a hold or a distance says nothing here.
+ */
+export function readyToGoUp(last: { sets: SetEntry[]; item?: RoutineItem } | undefined, exercise: Pick<Exercise, 'name' | 'measure' | 'bodyweight'>): boolean {
+  const item = last?.item;
+  if (!last || !item?.sets || item.method || item.rungs || item.repsBySet?.length) return false;
+  if (exercise.measure !== 'weight_reps' && exercise.measure !== 'reps') return false;
+  const most = mostReps(item.reps);
+  if (!most || shortOf(item, exercise, last.sets)) return false;
+  return last.sets.filter((s) => hasValue(s) && s.setNo <= item.sets!).every((s) => (s.reps ?? 0) >= most);
+}
+
 /** The least one set should hold, and which of its values says so. Undefined when the plan does not say. */
 function leastFor(item: RoutineItem, measure: Exercise['measure'], setNo: number): { key: 'reps' | 'seconds' | 'metres'; least: number } | undefined {
   const as = (key: 'reps' | 'seconds' | 'metres', least: number | undefined) => (least ? { key, least } : undefined);

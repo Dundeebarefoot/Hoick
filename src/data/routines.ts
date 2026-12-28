@@ -28,17 +28,20 @@ export interface Classic {
   activity: ActivityKey;
   /** What it is mostly done with: the chips above the presets. */
   style: ClassicStyle;
-  /** `days` are the weekdays it starts on (0 = Monday); with `daysB`, Week A and Week B differ. All can be moved. */
-  sessions: { name: string; items: ClassicItem[]; days?: number[]; daysB?: number[] }[];
+  /**
+   * `days` are the weekdays it starts on (0 = Monday), and can be moved. With more than one session they
+   * are taken in turn over all of those days, in this order, so a missed one waits (`src/lib/turns.ts`).
+   */
+  sessions: { name: string; items: ClassicItem[]; days?: number[] }[];
 }
 
 export const CLASSIC_STYLES = ['Barbell', 'Body weight', 'Core and stretch', 'Dumbbells', 'Full gym', 'Kettlebell'] as const;
 export type ClassicStyle = (typeof CLASSIC_STYLES)[number];
 
-/** Two sessions taken in turn, three days a week: A B A one week, B A B the next. */
+/** Two sessions taken in turn, three days a week. */
 const inTurn = (a: { name: string; items: ClassicItem[] }, b: { name: string; items: ClassicItem[] }): Classic['sessions'] => [
-  { ...a, days: [0, 4], daysB: [2] },
-  { ...b, days: [2], daysB: [0, 4] },
+  { ...a, days: [0, 4] },
+  { ...b, days: [2] },
 ];
 
 /** An exercise with its sets, reps and rest in seconds. */
@@ -99,15 +102,15 @@ export const CLASSICS: Classic[] = [
   {
     key: 'gzclp',
     name: 'GZCLP',
-    sub: 'Full gym · 4 days a week',
-    how: 'Cody Lefever’s beginner programme: one heavy lift, one lighter, one for reps. Add weight each time. It was written for three days a week, taking the four in turn, so spread the days out if you need more rest.',
+    sub: 'Full gym · 3 days a week',
+    how: 'Cody Lefever’s beginner programme: one heavy lift, one lighter, one for reps. Add weight each time. Take the four in turn, three days a week.',
     activity: 'strength',
     style: 'Full gym',
     sessions: [
       { name: 'GZCLP 1: squat', days: [0], items: [x('Back squat', 5, '3', 180), x('Bench press', 3, '10', 120), x('Lat pulldown', 3, '15', 75)] },
-      { name: 'GZCLP 2: press', days: [1], items: [x('Overhead press', 5, '3', 180), x('Deadlift', 3, '10', 120), x('Dumbbell row', 3, '15', 75)] },
-      { name: 'GZCLP 3: bench', days: [3], items: [x('Bench press', 5, '3', 180), x('Back squat', 3, '10', 120), x('Lat pulldown', 3, '15', 75)] },
-      { name: 'GZCLP 4: deadlift', days: [4], items: [x('Deadlift', 5, '3', 180), x('Overhead press', 3, '10', 120), x('Dumbbell row', 3, '15', 75)] },
+      { name: 'GZCLP 2: press', days: [2], items: [x('Overhead press', 5, '3', 180), x('Deadlift', 3, '10', 120), x('Dumbbell row', 3, '15', 75)] },
+      { name: 'GZCLP 3: bench', days: [4], items: [x('Bench press', 5, '3', 180), x('Back squat', 3, '10', 120), x('Lat pulldown', 3, '15', 75)] },
+      { name: 'GZCLP 4: deadlift', days: [0], items: [x('Deadlift', 5, '3', 180), x('Overhead press', 3, '10', 120), x('Dumbbell row', 3, '15', 75)] },
     ],
   },
   {
@@ -173,11 +176,11 @@ export const CLASSICS: Classic[] = [
     style: 'Dumbbells',
     sessions: [
       {
-        name: 'Dumbbells A', days: [0, 4], daysB: [2],
+        name: 'Dumbbells A', days: [0, 4],
         items: [x('Dumbbell goblet squat', 3, '8–12', 90), x('Dumbbell bench press', 3, '8–12', 90), x('Dumbbell row', 3, '8–12', 60), x('Dumbbell lateral raise', 3, '12–15', 60), x('Dumbbell curl', 2, '10–15', 60)],
       },
       {
-        name: 'Dumbbells B', days: [2], daysB: [0, 4],
+        name: 'Dumbbells B', days: [2],
         items: [x('Dumbbell Romanian deadlift', 3, '8–12', 90), x('Dumbbell shoulder press', 3, '8–12', 90), x('Dumbbell reverse lunge', 3, '8–12', 60), x('Dumbbell pullover', 3, '10–12', 60), x('Dumbbell overhead triceps extension', 2, '10–15', 60)],
       },
     ],
@@ -200,11 +203,11 @@ export const CLASSICS: Classic[] = [
     style: 'Kettlebell',
     sessions: [
       {
-        name: 'Kettlebell A', days: [0, 4], daysB: [2],
+        name: 'Kettlebell A', days: [0, 4],
         items: [x('Kettlebell clean and press', 4, '5', 90), x('Goblet squat', 4, '8', 90), x('Kettlebell swing', 5, '15', 60), x('Suitcase carry', 3, '30 m', 60)],
       },
       {
-        name: 'Kettlebell B', days: [2], daysB: [0, 4],
+        name: 'Kettlebell B', days: [2],
         items: [x('Kettlebell row', 4, '8', 60), x('Single-leg kettlebell deadlift', 3, '8', 60), x('Kettlebell push press', 3, '6', 90), x('Kettlebell windmill', 3, '5', 60)],
       },
     ],

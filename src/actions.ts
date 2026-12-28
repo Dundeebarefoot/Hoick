@@ -6,6 +6,7 @@ import { lastItemFor, slotKey } from './db/queries';
 import { classicItems } from './lib/classics';
 import { routineCopy, withDay, withoutDay } from './lib/planning';
 import { deloadFor, lightItem } from './lib/deload';
+import { inTurns } from './lib/turns';
 import { daysChange, daysIn, daysOn, letterOf, readWeeks, setLetter, WEEKS_KEY, type WeekLetter, type WeekStart } from './lib/weeks';
 import { isoDate, weekStart, weekdayIndex } from './lib/dates';
 import { builtInById, builtInFor, isBuiltIn } from './lib/library';
@@ -87,22 +88,21 @@ export async function ownExercise(e: Exercise): Promise<Exercise> {
 }
 
 /**
- * Add a preset as a programme of your own, in a place (the first one, or a new "Home", when none is
- * given): one routine for each of its sessions, on its usual days. It is in use from the start unless
- * another programme is. One whose weeks alternate brings in Week B. Yours to change; the preset stays as it was.
+ * Make a preset a programme of yours, with its routines. `swaps` are the exercises to do in place of
+ * others, by the id of the one replaced, so the copy is your own version. Several routines are taken in turn.
  */
-export async function addPreset(preset: Classic, { name = preset.name, spaceId }: { name?: string; spaceId?: string } = {}): Promise<string> {
-  // Before the copies, which already say their own Week B days.
-  if (preset.sessions.some((s) => s.daysB)) await addWeekB();
-  const both = !!(await getWeeks());
-  return db.transaction('rw', db.spaces, db.exercises, db.routines, db.programmes, async () => {
+export async function addPreset(preset: Classic, { name = preset.name, spaceId, swaps = {} }: { name?: string; spaceId?: string; swaps?: Record<string, Exercise> } = {}): Promise<string> {
+  return db.transaction('rw', db.spaces, db.exercises, db.routines, db.programmes, db.settings, async () => {
     const space = spaceId ?? (await ensureSpace());
     const programmeId = await newProgramme({ name, spaceId: space, notes: preset.how });
+    const turns = preset.sessions.length > 1;
+    if (turns) await db.programmes.update(programmeId, { turns, turnDays: [...new Set(preset.sessions.flatMap((s) => s.days ?? []))].sort((a, b) => a - b) });
+    const both = !!(await getWeeks());
     let order = 0;
     for (const session of preset.sessions) {
       const items: RoutineItem[] = [];
       for (const item of classicItems(session)) {
-        const own = await ownExercise(builtInById(item.exerciseId)!);
+        const own = await ownExercise(swaps[item.exerciseId] ?? builtInById(item.exerciseId)!);
         items.push({ ...item, id: uid(), exerciseId: own.id, eachSide: own.unilateral || undefined });
       }
       await db.routines.add({
@@ -114,8 +114,7 @@ export async function addPreset(preset: Classic, { name = preset.name, spaceId }
         logStyle: 'sets',
         items,
         order: order++,
-        ...(session.days && { days: session.days }),
-        ...(both && session.days && { daysB: session.daysB ?? session.days }),
+        ...(!turns && session.days && { days: session.days, ...(both && { daysB: session.days }) }),
       });
     }
     return programmeId;
@@ -144,6 +143,11 @@ export async function startWorkout({ spaceId, routine, programme, slot, title, a
   // A routine that is on the schedule for this day counts for that day's card, wherever it was
   // started from (a space, Plan, the "+" on Today). So the card ticks and no one-off is made.
   // Programme sessions belong to their programme and are left alone.
+  if (scheduleDay === undefined && routine && !programme) {
+    const owner = routine.programmeId ? await db.programmes.get(routine.programmeId) : undefined;
+    // Taken in turn, it is the turn whatever day it is done on.
+    if (inTurns(owner)) scheduleDay = weekdayIndex(day);
+  }
   if (scheduleDay === undefined && routine && !programme) {
     const onDays = daysOn(routine, weekStart(day), await getWeeks());
     if (onDays?.includes(weekdayIndex(day))) scheduleDay = weekdayIndex(day);

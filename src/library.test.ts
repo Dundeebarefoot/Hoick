@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { addPreset, getWeeks, ownExercise } from './actions';
+import { addPreset, addWeekB, getWeeks, ownExercise } from './actions';
 import { CLASSICS } from './data/routines';
 import { db } from './db/schema';
 import { BUILT_IN, builtInFor } from './lib/library';
@@ -36,12 +36,12 @@ describe('presets', () => {
   it('are added as a programme, on their days, in a new Home when there is no place', async () => {
     const preset = CLASSICS.find((c) => c.key === 'starting-strength')!;
     const id = await addPreset(preset, { name: 'Winter' });
-    expect(await db.programmes.get(id)).toMatchObject({ name: 'Winter', repeats: true, active: true });
+    expect(await db.programmes.get(id)).toMatchObject({ name: 'Winter', repeats: true, active: true, turns: true, turnDays: [0, 2, 4] });
     expect((await db.spaces.toArray()).map((s) => s.name)).toEqual(['Home']);
     const [a, b] = (await db.routines.toArray()).sort((x, y) => x.order - y.order);
-    expect(a).toMatchObject({ name: 'Starting Strength A', programmeId: id, days: [0, 4], daysB: [2] });
-    expect(b).toMatchObject({ days: [2], daysB: [0, 4] });
-    expect(await getWeeks()).toBeTruthy(); // A B A, then B A B, needs a Week B.
+    expect(a).toMatchObject({ name: 'Starting Strength A', programmeId: id });
+    expect([a.days, b.days]).toEqual([undefined, undefined]); // The programme has the days: they are taken in turn.
+    expect(await getWeeks()).toBeUndefined();
     expect(a.items[0].exerciseId).toBe(b.items[0].exerciseId); // The squat is one exercise in both.
     expect(await db.exercises.count()).toBe(4);
 
@@ -51,13 +51,23 @@ describe('presets', () => {
     expect(await db.exercises.count()).toBe(4);
   });
 
-  it('that are the same every week leave Week B alone, but fill it when there is one', async () => {
-    const preset = CLASSICS.find((c) => c.key === 'push-pull-legs')!;
+  it('with one session have it on their days, in Week B too when there is one', async () => {
+    const preset = CLASSICS.find((c) => c.key === 'machines')!;
     await addPreset(preset);
-    expect(await getWeeks()).toBeUndefined();
-    expect((await db.routines.toArray()).some((r) => r.daysB)).toBe(false);
-    await addPreset(CLASSICS.find((c) => c.key === 'stronglifts')!);
-    expect((await db.routines.toArray()).find((r) => r.name === 'Push')?.daysB).toEqual([0]);
+    expect((await db.routines.toArray())[0]).toMatchObject({ days: [0, 3] });
+    expect((await db.routines.toArray())[0].daysB).toBeUndefined();
+    await addWeekB();
+    await addPreset(preset, { name: 'Again' });
+    expect((await db.routines.toArray()).map((r) => r.daysB)).toEqual([[0, 3], [0, 3]]);
+  });
+
+  it('are saved with what was swapped, in every session it is in', async () => {
+    const preset = CLASSICS.find((c) => c.key === 'starting-strength')!;
+    const [squat, goblet] = ['Back squat', 'Goblet squat'].map((name) => BUILT_IN.find((e) => e.name === name)!);
+    await addPreset(preset, { swaps: { [squat.id]: goblet } });
+    const names = new Map((await db.exercises.toArray()).map((e) => [e.id, e.name]));
+    expect((await db.routines.toArray()).map((r) => names.get(r.items[0].exerciseId))).toEqual(['Goblet squat', 'Goblet squat']);
+    expect([...names.values()]).not.toContain('Back squat');
   });
 
   it('keep their supersets', async () => {

@@ -7,7 +7,7 @@ import type { Exercise } from '../db/schema';
 import { SECTIONS } from '../data/exercises';
 import { LADDERS } from '../data/ladders';
 import { knownEquipment, missingFrom, needsOf, type EquipmentKey } from './equipment';
-import { builtInFor, wholeLibrary, worksOf } from './library';
+import { builtInById, builtInFor, wholeLibrary, worksOf } from './library';
 import { movementOf } from './movement';
 import type { Works } from './muscles';
 
@@ -103,7 +103,13 @@ export function swapsFor(from: Exercise, own: Exercise[], kit: readonly Equipmen
   const works = worksOf(from);
   const idOf = (e: Exercise) => builtInFor(e)?.libraryId;
   const place = RUNG.get(idOf(from) ?? '');
-  const taken = new Set(own.filter((e) => leaveOut.includes(e.id)).map((e) => idOf(e) ?? e.id));
+  // Some may be straight from the app, not yours yet (a preset's).
+  const taken = new Set(
+    leaveOut.map((id) => {
+      const e = own.find((o) => o.id === id) ?? builtInById(id);
+      return (e && idOf(e)) ?? id;
+    }),
+  );
   const mobility = movementOf(from) === 'mobility';
   const pattern = patternOf(from.name);
   const mine = new Set(own.map((e) => e.id));
@@ -181,3 +187,10 @@ export function swapsFor(from: Exercise, own: Exercise[], kit: readonly Equipmen
  */
 export const kitForSwap = (space: EquipmentKey[] | undefined, mine: EquipmentKey[] | undefined, session: Exercise[]): EquipmentKey[] =>
   space ?? mine ?? knownEquipment(session.flatMap((e) => needsOf(e)));
+
+/** The one to take when nobody is choosing: as hard as the one it replaces, else no telling, else easier. */
+export function bestSwap(...args: Parameters<typeof swapsFor>): Exercise | undefined {
+  const choices = swapsFor(...args);
+  const rank = (c: SwapChoice) => ['similar', undefined, 'easier', 'harder'].indexOf(c.effort);
+  return [...choices].sort((a, b) => rank(a) - rank(b))[0]?.exercise;
+}

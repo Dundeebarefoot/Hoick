@@ -3669,37 +3669,6 @@ button {
 }
 
 /* The stopwatch: a dark tile in both modes. */
-.kind-tile.dark {
-  border-color: var(--panel);
-  background: var(--panel);
-  color: var(--on-panel);
-}
-
-.kind-tile.dark:active {
-  background: color-mix(in srgb, var(--panel) 85%, var(--on-panel));
-}
-
-.kind-tile.dark .kt-ico {
-  background: color-mix(in srgb, var(--on-panel) 12%, transparent);
-}
-
-/* How many saved timers there are, in the Saved tile's corner. */
-.kt-count {
-  position: absolute;
-  top: var(--sp-3);
-  right: var(--sp-3);
-  display: grid;
-  place-items: center;
-  min-width: 24px;
-  height: 24px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--ink);
-  color: var(--bg);
-  font-size: var(--text-small);
-  font-weight: var(--weight-bold);
-}
-
 /* Saved timers (their own page): kind icon and name; tap to edit, play to start. */
 /* The list card's measurements (design review step 5): 52 px rows at least,
    16 px in from the edges, hairlines between. */
@@ -5512,9 +5481,7 @@ button.choice-row:disabled {
    otherwise the button is an empty ring. */
 .prog-card {
   display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  padding-right: var(--sp-4);
+  align-items: flex-start;
   border-radius: var(--r-lg);
   background: var(--surface);
   box-shadow: var(--shadow);
@@ -5525,74 +5492,44 @@ button.choice-row:disabled {
 }
 
 .pc-open {
-  display: grid;
-  gap: var(--sp-1);
   flex: 1;
   min-width: 0;
-  padding: var(--sp-4);
+  padding: var(--sp-5) 0 var(--sp-5) var(--sp-4);
   color: var(--ink);
-}
-
-.pc-name {
   font-size: var(--text-heading);
   font-weight: var(--weight-strong);
   line-height: var(--leading-tight);
   overflow-wrap: anywhere;
 }
 
-.pc-line {
-  display: -webkit-box;
-  overflow: hidden;
-  font-size: var(--text-small);
-  color: var(--muted);
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.pc-days {
-  display: flex;
-  gap: 6px;
-  margin-top: var(--sp-2);
-}
-
-.pc-days span {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  font-size: var(--text-label);
-  font-weight: var(--weight-strong);
-  color: var(--faint);
-}
-
-.pc-days .has {
-  background: var(--surface-2);
-  color: var(--ink);
-}
-
-.prog-card.on .pc-days .has {
-  background: var(--ink);
-  color: var(--bg);
-}
-
-.pc-days .now {
-  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--ink);
-}
-
+/* The corner is a full-size tap; the circle drawn in it is smaller. */
 .pc-use {
   display: grid;
   place-items: center;
   width: var(--tap);
   height: var(--tap);
   flex: none;
-  border: 1.5px solid var(--edge);
-  border-radius: 50%;
+  margin: 2px 2px 0 0;
+  border: 0;
   background: none;
-  color: var(--ink);
 }
 
-.prog-card.on .pc-use {
+.pc-use span {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid var(--edge);
+  border-radius: 50%;
+}
+
+.pc-use .ico {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2.6;
+}
+
+.prog-card.on .pc-use span {
   border-color: transparent;
   background: var(--ok);
   color: var(--on-ok);
@@ -5606,6 +5543,7 @@ button.choice-row:disabled {
   min-height: 56px;
   border: 1.5px dashed var(--edge);
   border-radius: var(--r-lg);
+  background: none;
   color: var(--ink);
   font-weight: var(--weight-strong);
 }
@@ -5699,4 +5637,25 @@ button.choice-row:disabled {
 
 .place-add button:active {
   background: var(--surface-2);
+}
+
+/* ── New programme and presets: what the place can do ─────── */
+.preset-need {
+  color: var(--warn-ink, var(--warn));
+}
+
+.ready-up {
+  display: inline-flex;
+  flex: none;
+  color: var(--ok);
+}
+
+.ready-up .ico {
+  width: 18px;
+  height: 18px;
+}
+
+.last-line .ready-up {
+  margin-left: 4px;
+  vertical-align: middle;
 }

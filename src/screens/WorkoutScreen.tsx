@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/schema';
 import { scheduleWeek } from '../db/queries';
 import { addDays, isoDate, weekStart, weekdayIndex } from '../lib/dates';
+import { inTurns } from '../lib/turns';
 import { activityOf, knownActivity } from '../lib/activities';
 import { getWeeks, startWorkout } from '../actions';
 import { Icon, useBusy } from '../ui';
@@ -81,16 +82,20 @@ export function DayScreen() {
     const routine = await db.routines.get(routineId);
     if (!routine) return { routine: null };
     const monday = weekStart(date);
+    // A day off, a week away: whichever, a session of a programme in turns sits on the day it was done.
+    const owner = routine.programmeId ? await db.programmes.get(routine.programmeId) : undefined;
     const [space, exercises, workouts, weeks] = await Promise.all([
       db.spaces.get(routine.spaceId),
       db.exercises.toArray(),
       db.workouts.where('date').between(monday, addDays(monday, 6), true, true).toArray(),
       getWeeks(),
     ]);
-    const cell = scheduleWeek([routine], workouts, monday, weeks)[weekdayIndex(date)]?.find((c) => c.routine.id === routineId);
+    const cell = scheduleWeek([inTurns(owner) ? { ...routine, days: [weekdayIndex(date)], daysB: [weekdayIndex(date)] } : routine], workouts, monday, weeks)[weekdayIndex(date)]?.find((c) => c.routine.id === routineId);
     const workout = cell?.workout;
     const sets = workout ? await db.sets.where('workoutId').equals(workout.id).toArray() : [];
-    return { routine, space, exercises, workout, sets };
+    // Done somewhere else that day, it is that place's.
+    const there = workout && workout.spaceId !== routine.spaceId ? await db.spaces.get(workout.spaceId) : undefined;
+    return { routine, space: there ?? space, exercises, workout, sets };
   }, [date, routineId]);
   // The first exercise tapped starts the session; a quick second tap is ignored while it saves.
   const { run } = useBusy();

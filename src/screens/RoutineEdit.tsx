@@ -1,3 +1,4 @@
+import { inTurns } from '../lib/turns';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -452,7 +453,8 @@ export default function RoutineEdit({
       </div>
     );
   };
-  const daysField = (
+  // Taken in turn, the programme has the days.
+  const daysField = !inTurns(repeating.find((p) => p.id === routine.programmeId)) && (
     <div className="field">
       <span>Repeats on</span>
       {(weeks ? WEEK_LETTERS : (['A'] as const)).map(dayRow)}

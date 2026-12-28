@@ -6,6 +6,7 @@ import { scheduleWeek, type WeekCell } from '../db/queries';
 import { addDays, parseIso, weekRangeLabel, weekStart, weekdayIndex } from '../lib/dates';
 import { activityLabel, activityOf } from '../lib/activities';
 import { getWeeks } from '../actions';
+import { anyDays, withTurns } from '../lib/turns';
 import { weekTitle } from '../lib/weeks';
 import { offSchedule } from '../lib/schedule';
 import { useToday } from '../useToday';
@@ -52,16 +53,16 @@ export default function Week() {
       db.programmes.toArray(),
       getWeeks(),
     ]);
-    return { spaces, routines, workouts, weeks, off: offSchedule(routines, programmes) };
+    return { spaces, routines, workouts, programmes, weeks, off: offSchedule(routines, programmes) };
   }, []);
 
   if (!data) return null;
-  const { spaces, routines, workouts, weeks, off } = data;
+  const { spaces, routines, workouts, programmes, weeks, off } = data;
   const spaceById = new Map(spaces.map((s) => [s.id, s]));
   const monday = addDays(weekStart(today), offset * 7);
-  const week = scheduleWeek(routines, workouts, monday, weeks, off);
+  const week = scheduleWeek(withTurns(routines, programmes, workouts, monday, today), workouts, monday, weeks, off);
   const todayIndex = offset === 0 ? weekdayIndex(today) : -1;
-  const anything = routines.some((r) => !off.has(r.id) && (r.days?.length || (weeks && r.daysB?.length)));
+  const anything = anyDays(routines, programmes, off);
 
   const range = weekRangeLabel(monday);
   return (

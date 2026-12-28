@@ -17,9 +17,13 @@ export function classicItems(session: ClassicSession): RoutineItem[] {
   return normaliseGroups(items);
 }
 
+/** The exercises in a classic that this kit is not enough for, each once, by id. No kit said holds nothing back. */
+export const classicMissing = (c: Classic, kit: readonly EquipmentKey[] | undefined): string[] => [
+  ...new Set(c.sessions.flatMap((s) => s.items.map((i) => builtInFor({ name: i.exercise })!)).filter((e) => missingFrom(e, kit).length).map((e) => e.id)),
+];
+
 /** Whether every exercise in a classic can be done with this kit. */
-export const classicFits = (c: Classic, kit: readonly EquipmentKey[]): boolean =>
-  c.sessions.every((s) => s.items.every((i) => !missingFrom(builtInFor({ name: i.exercise })!, kit).length));
+export const classicFits = (c: Classic, kit: readonly EquipmentKey[]): boolean => !classicMissing(c, kit).length;
 
 const BY_ID = new Map<string, BuiltIn>(BUILT_IN.map((e) => [e.id, e]));
 

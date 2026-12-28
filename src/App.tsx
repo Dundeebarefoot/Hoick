@@ -142,7 +142,7 @@ function TabBar() {
   );
 }
 
-/** On a wide window Plan and its routines open as one workspace; on a phone, as pages. */
+/** On a wide window a routine opens in a workspace, beside Plan; on a phone, as a page. */
 function AppRoutes() {
   const wide = useWide();
   useCloseStale();
@@ -159,7 +159,7 @@ function AppRoutes() {
       <Route path="/week" element={<Week />} />
       <Route path="/space/:id" element={<SpaceScreen />} />
       <Route path="/routine/:id" element={wide ? <PlanWorkspace /> : <RoutineEdit />} />
-      <Route path="/plan" element={wide ? <PlanWorkspace /> : <PlanScreen />} />
+      <Route path="/plan" element={<PlanScreen />} />
       <Route path="/programme/new" element={<NewProgramme />} />
       <Route path="/programme/:id" element={<ProgrammeScreen />} />
       <Route path="/programme/:id/results" element={<ProgrammeResults />} />

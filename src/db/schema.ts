@@ -204,6 +204,12 @@ export interface Programme {
    * `slots`. Optional and not indexed.
    */
   repeats?: boolean;
+  /**
+   * A repeating programme whose routines are taken in turn on `turnDays` (0 = Monday), so a missed one
+   * waits (`src/lib/turns.ts`). The routines' own days are then left alone. Optional and not indexed.
+   */
+  turns?: boolean;
+  turnDays?: number[];
   /** ISO date (YYYY-MM-DD) of week 1, day 0. Only used when the programme is dated. */
   startDate: string;
   /**

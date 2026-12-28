@@ -13,6 +13,9 @@ export const ownerOf = (r: Pick<Routine, 'programmeId'>, programmes: Programme[]
 export const offSchedule = (routines: Routine[], programmes: Programme[]): Set<string> =>
   new Set(routines.filter((r) => ownerOf(r, programmes)?.active === false).map((r) => r.id));
 
+/** The page of a programme. Some ids start with "#", which an address would take for its end. */
+export const programmePath = (id: string): string => `/programme/${encodeURIComponent(id)}`;
+
 const byOrder = (a: Routine, b: Routine): number => a.order - b.order || a.name.localeCompare(b.name);
 
 /** A programme's routines, in order. Single exercises on its week count only with `singles`. */

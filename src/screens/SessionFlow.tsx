@@ -46,8 +46,10 @@ import { routineFromWorkout } from '../lib/planning';
 import { ExercisePicture } from '../icons';
 import { exercisePath } from '../lib/restReturn';
 import { useTimer, useTimerPrefs } from '../timerContext';
-import { Chips, Field, Icon, NumInput, SectionTitle, Sheet, parseDuration, parseSigned, useFeedback } from '../ui';
+import { Chips, Field, Icon, NumInput, SectionTitle, Sheet, parseDuration, parseSigned, useBusy, useFeedback } from '../ui';
 import { ExercisePicker } from './RoutineEdit';
+import { readyToGoUp } from '../lib/shortfall';
+import { moveSession } from '../lib/elsewhere';
 import { SwapSheet } from './SwapSheet';
 import { useSessionLength } from '../useSessionLength';
 import { VideoButton } from './Exercises';
@@ -1167,6 +1169,7 @@ export function FocusExercise({
           {current != null && last && (
             <p className="last-line">
               Last time <Result exercise={exercise} was={last} />
+              {!anyLogged && !workout.deload && readyToGoUp(last, exercise) && <ReadyUp />}
             </p>
           )}
 
@@ -1485,6 +1488,13 @@ function useRoutineQuestion(w: Workout | undefined, routine: Routine | undefined
   return { todayOrRoutine, done };
 }
 
+/** A quiet arrow: every planned rep was done last time, so this one is ready for more. */
+const ReadyUp = () => (
+  <span className="ready-up" role="img" aria-label="Every rep done last time: ready to go up" title="Every rep done last time: ready to go up">
+    {Icon.up}
+  </span>
+);
+
 /* ── The routine screen: the day's exercises, nothing to type ── */
 
 export function RoutineList({
@@ -1514,7 +1524,7 @@ export function RoutineList({
   const nav = useNavigate();
   const back = useBack('/');
   const timer = useTimer();
-  const { confirm } = useFeedback();
+  const { confirm, toast } = useFeedback();
   const ask = useAskClaude();
   const hasClaude = useHasClaude();
   const lengthOf = useSessionLength();
@@ -1582,6 +1592,29 @@ export function RoutineList({
 
   const { todayOrRoutine, done } = useRoutineQuestion(w, routine, exercises, sets);
 
+  // Another place for today only: what it has no equipment for is swapped, and coming back swaps it back.
+  const places = (useLiveQuery(() => db.spaces.orderBy('order').toArray(), []) ?? []).filter((p) => !p.off || p.id === space?.id);
+  const { busy: moving, run: once } = useBusy();
+  const goTo = once(async (placeId: string) => {
+    const id = w?.id ?? (await onStart?.());
+    if (!id) return;
+    const { swapped, left } = await moveSession(id, placeId);
+    setSheet(undefined);
+    toast(left.length ? `Nothing like ${left.join(' or ')} there` : swapped ? `${swapped} swapped for today` : 'Nothing to swap');
+  });
+  const placeField = live && !locked && places.length > 1 && (
+    <div className="field">
+      <span>Today at</span>
+      <div className="chips">
+        {places.map((p) => (
+          <button key={p.id} type="button" className={`chip${p.id === space?.id ? ' on' : ''}`} aria-pressed={p.id === space?.id} disabled={moving || p.id === space?.id} onClick={() => void goTo(p.id)}>
+            {p.name}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
   const dropItem = async (i: RoutineItem) => {
     if (!w) return;
     const too = await todayOrRoutine('remove', `Remove ${nameOf(i)}`, i);
@@ -1630,6 +1663,7 @@ export function RoutineList({
             )
           )}
         </span>
+        {!today && !done && live && !w?.deload && readyToGoUp(last, ex) && <ReadyUp />}
         {done ? <span className="block-mark">{Icon.check}</span> : !locked && Icon.chevRight}
       </>
     );
@@ -1677,7 +1711,7 @@ export function RoutineList({
             Done
           </button>
         ) : (
-          (w || canOrder) && (
+          (w || canOrder || placeField) && (
             <button className="icon-btn" aria-label={w ? 'Session details' : 'Routine options'} onClick={() => setSheet('details')}>
               {Icon.more}
             </button>
@@ -1770,6 +1804,7 @@ export function RoutineList({
       {sheet === 'details' && !w && (
         <Sheet title={title} onClose={() => setSheet(undefined)}>
           {about && <p className="sub">{about}</p>}
+          {placeField}
           {canOrder && (
             <button
               className="btn"
@@ -1793,6 +1828,7 @@ export function RoutineList({
           }}
         >
           {about && <p className="sub">{about}</p>}
+          {placeField}
           {items.length > 0 && w.prescription && <p className="prescription">{w.prescription}</p>}
 
           {w.status !== 'in_progress' && (
@@ -1952,7 +1988,8 @@ export function RoutineList({
 
       {sheet === 'swap' && target && w && (
         <SwapSheet
-          workout={w}
+          ids={w.items.map((i) => i.exerciseId)}
+          spaceId={w.spaceId}
           exercise={exerciseById.get(target.exerciseId)!}
           exercises={exercises}
           space={space}
@@ -2227,7 +2264,8 @@ export function ExerciseFlow({
 
       {swapping && (
         <SwapSheet
-          workout={w}
+          ids={w.items.map((i) => i.exerciseId)}
+          spaceId={w.spaceId}
           exercise={exercise}
           exercises={exercises}
           space={space}

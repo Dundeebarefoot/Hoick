@@ -5,7 +5,7 @@ import { db, type Programme, type ProgrammeSlot, type Routine } from '../db/sche
 import { closedSlots, currentWeek, isDated, nextSlot, programmeProgress, slotDate, slotKey } from '../db/queries';
 import { addDays, dayName, daysBetween, isoDate, niceDate, parseIso } from '../lib/dates';
 import { getWeeks, startWorkout } from '../actions';
-import { offSchedule, routineGroups } from '../lib/schedule';
+import { offSchedule, routineGroups, programmePath } from '../lib/schedule';
 import { DELOAD_LOADS, isDeload } from '../lib/deload';
 import { useSwitchProgramme } from '../useSwitchProgramme';
 import { pauseProgramme, programmeAgain, slotsFromWeek } from '../lib/programmeRun';
@@ -251,7 +251,7 @@ function ProgrammeView({ id }: { id: string }) {
     const names = (await db.programmes.toArray()).map((o) => o.name);
     const next = programmeAgain(p, names, today);
     await db.programmes.add(next);
-    nav(`/programme/${next.id}`);
+    nav(programmePath(next.id));
   });
   const fill = async () => patch({ slots: slotsFromWeek(p, onWeek, await getWeeks()) });
   const toggleDeload = (week: number) => {
@@ -307,7 +307,7 @@ function ProgrammeView({ id }: { id: string }) {
     const copy = programmeCopy(p, today);
     await db.programmes.add(copy);
     if (dated) toast('Copied. Set a start date to use it.');
-    nav(`/programme/${copy.id}`);
+    nav(programmePath(copy.id));
   };
 
   /** Turn the week in view into the weekly schedule the Week screen repeats. */
@@ -440,7 +440,7 @@ function ProgrammeView({ id }: { id: string }) {
             {progress.total > 0 && (
               <div className={workouts.length ? 'grid-2' : undefined}>
                 {workouts.length > 0 && (
-                  <Link className="btn" to={`/programme/${id}/results`}>
+                  <Link className="btn" to={`${programmePath(id)}/results`}>
                     Results
                   </Link>
                 )}

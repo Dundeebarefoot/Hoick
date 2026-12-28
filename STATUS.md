@@ -1,7 +1,29 @@
 # Status
 
-Last updated 27 December 2026. Work happens on `further-development`;
+Last updated 28 December 2026. Work happens on `further-development`;
 pushing it to `main` publishes the app (see `CLAUDE.md`).
+
+## 28 December 2026: smart swap, session length, body weight pairs
+
+- **Swap** offers three exercises: much the same muscles, counted the same way,
+  only the kit in the space (else Profile's, else what the session uses).
+  Body weight ones say Easier, Similar or Harder, from the ladders in
+  `src/data/ladders.ts`; weighted ones say Similar, as the weight decides; no
+  label where there is no telling. "All exercises" is the old list. It is also
+  on the exercise's ⓘ now, not only in the session's ⋯. (`src/lib/swap.ts`)
+- A swap to other kit drops the planned weight: 60 kg on a barbell is no guide
+  for dumbbells. The same kit keeps it.
+- **Session length** ("~45 min") on Today, in the "+" routine list, a space's
+  routines, the classics, and under a session's name until the first set. It
+  adds up sets, rests and rounds; after two finished sessions of a routine it
+  goes by your own pace. A long run has none until then. (`src/lib/length.ts`)
+- **Body weight pairs**, a classic: three supersets and a core circuit. New
+  exercises: assisted squat, wall push-up.
+
+The ladders' order and the length's guesses (3 seconds a rep, a minute between
+exercises) are judgements, easy to change. Checked in a browser at 375 px, not
+on a phone. To try: Library → Classic routines → Body weight pairs, start it,
+open Push-up, ⓘ, Swap exercise.
 
 ## 27 December 2026: the app backs itself up
 

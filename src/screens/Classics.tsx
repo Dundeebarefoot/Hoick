@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db } from '../db/schema';
+import { db, type RoutineItem } from '../db/schema';
 import { CLASSICS } from '../data/routines';
+import { classicItems, classicLength } from '../lib/classics';
+import { builtInById } from '../lib/library';
 import { addClassic } from '../actions';
 import { ActivityIcon } from '../icons';
 import { Chips, Icon, Page, SectionTitle, useBusy, useFeedback } from '../ui';
@@ -27,6 +29,17 @@ export function ClassicList() {
       </div>
     </Page>
   );
+}
+
+/** The exercises as cards: a superset or circuit on its own, the ones between them together. */
+function listsOf(items: RoutineItem[]): RoutineItem[][] {
+  const lists: RoutineItem[][] = [];
+  for (const i of items) {
+    const list = lists[lists.length - 1];
+    if (list && list[0].group === i.group) list.push(i);
+    else lists.push([i]);
+  }
+  return lists;
 }
 
 /** One classic: what is in it, and a button that puts a copy in a space. */
@@ -62,16 +75,23 @@ export function ClassicScreen() {
       {classic.sessions.map((s) => (
         <div key={s.name} style={{ display: 'contents' }}>
           {classic.sessions.length > 1 && <SectionTitle>{s.name}</SectionTitle>}
-          <div className="card flush">
-            {s.items.map((i) => (
-              <div key={i.exercise} className="row">
-                <div className="grow">
-                  <div className="title">{i.exercise}</div>
-                </div>
-                <span className="sub">{i.sets} × {i.reps}</span>
+          <p className="sub">{classicLength(s)}</p>
+          {/* Exercises done in turn have a card of their own, as in the session. */}
+          {listsOf(classicItems(s)).map((list) => (
+            <div key={list[0].id} style={{ display: 'contents' }}>
+              {list[0].group && <div className="group-label">{list.length > 2 ? 'Circuit' : 'Superset'}</div>}
+              <div className="card flush">
+                {list.map((i) => (
+                  <div key={i.id} className="row">
+                    <div className="grow">
+                      <div className="title">{builtInById(i.exerciseId)?.name}</div>
+                    </div>
+                    <span className="sub">{i.sets} × {i.reps}</span>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+            </div>
+          ))}
         </div>
       ))}
       {spaces.length > 1 && (

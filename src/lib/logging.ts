@@ -1,6 +1,7 @@
 import { db, uid, type Exercise, type Measure, type Routine, type RoutineItem, type SetEntry, type Side, type Workout } from '../db/schema';
 import { formatSeconds, hasValue, loadCount, loadNumber } from '../db/queries';
 import { bodyText, usesBodyWeight, type ShownAs } from './bodyweight';
+import { needsOf } from './equipment';
 import { isStraight, savesAs } from './method';
 import { BODY_WEIGHT_KEY } from './stats';
 
@@ -441,6 +442,21 @@ export function swapSides(item: RoutineItem, from: Exercise | undefined, to: Exe
   return to.unilateral ? { ...rest, eachSide: true } : rest;
 }
 
+/** Kit an exercise is done on, rather than lifted: it says nothing about the weight. */
+const STANDS: string[] = ['bench', 'box', 'pullup', 'dipbars'];
+const liftedWith = (e: Exercise): string => needsOf(e).filter((k) => !STANDS.includes(k)).join();
+
+/**
+ * The plan after a swap: the sides follow the new exercise (`swapSides`), and the weight stays only
+ * if it is lifted with the same kit. 60 kg on a barbell means nothing for dumbbells or a push-up.
+ */
+function swapPlan(item: RoutineItem, from: Exercise | undefined, to: Exercise | undefined): RoutineItem {
+  const next = swapSides(item, from, to);
+  if (!next.load || !from || !to || liftedWith(from) === liftedWith(to)) return next;
+  const { load: _load, ...rest } = next;
+  return rest;
+}
+
 /** Do a different exercise in this slot. Sets logged for the old one, and its tick, do not carry over. */
 export async function swapItem(workoutId: string, itemId: string, exerciseId: string): Promise<void> {
   await db.transaction('rw', db.workouts, db.sets, db.exercises, async () => {
@@ -450,7 +466,7 @@ export async function swapItem(workoutId: string, itemId: string, exerciseId: st
     if (!w || !old) return;
     const [from, to] = await db.exercises.bulkGet([old.exerciseId, exerciseId]);
     await db.workouts.update(workoutId, {
-      items: w.items.map((i) => (i.id === itemId ? { ...swapSides(i, from, to), exerciseId, note: undefined } : i)),
+      items: w.items.map((i) => (i.id === itemId ? { ...swapPlan(i, from, to), exerciseId, note: undefined } : i)),
       checked: (w.checked ?? []).filter((id) => id !== itemId),
     });
   });
@@ -560,12 +576,12 @@ export async function updateRoutine(id: string, changes: Partial<Routine>): Prom
 /** Which change to the session's list of exercises is being made. */
 export type ListChange = 'swap' | 'add' | 'remove';
 
-/** The routine's exercise does a different exercise: same place, sets, reps, load, rest and superset; the note goes. */
+/** The routine's exercise does a different exercise: same place, sets, reps, rest and superset, and load if it still fits (`swapPlan`); the note goes. */
 export function swapInRoutine(items: RoutineItem[], itemId: string, exerciseId: string, from?: Exercise, to?: Exercise): RoutineItem[] {
   return normaliseGroups(
     items.map((i) => {
       if (i.id !== itemId) return i;
-      const { note: _note, ...rest } = swapSides(i, from, to);
+      const { note: _note, ...rest } = swapPlan(i, from, to);
       return { ...rest, exerciseId };
     }),
   );

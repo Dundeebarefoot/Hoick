@@ -69,7 +69,7 @@ export function RoutinesBySpace({
             <span className="space-ico">{ActivityIcon[activityOf(undefined, r, { space: space.name })]}</span>
             <div className="grow">
               <div className="title">{r.name}</div>
-              {sub && <div className="sub">{sub(r)}</div>}
+              {sub?.(r) && <div className="sub">{sub(r)}</div>}
             </div>
             {pickIcon}
           </button>

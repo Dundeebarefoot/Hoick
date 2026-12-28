@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db, TABLES, type Exercise, type Routine, type RoutineItem, type SetEntry, type Workout } from '../db/schema';
-import { addExercise, removeExercise, swapExercise } from './logging';
+import { addExercise, removeExercise, swapExercise, swapInRoutine } from './logging';
 
 // A made-up routine: a superset of press and row, then squat.
 const ex = (id: string, name: string): Exercise => ({ id, name, measure: 'weight_reps', links: [] });
@@ -197,5 +197,17 @@ describe('a routine changed from the day: remove', () => {
     await removeExercise('w1', 'c', true);
     expect(ids((await db.workouts.get('other'))?.items)).toEqual(['a', 'b']);
     expect(ids((await db.workouts.get('done'))?.items)).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('the weight after a swap', () => {
+  const plan: RoutineItem[] = [{ id: 'a', exerciseId: 'x', sets: 3, reps: '8', load: '60 kg' }];
+  const ex = (name: string, needs: Exercise['needs']): Exercise => ({ id: name, name, measure: 'weight_reps', needs, links: [] });
+  const swap = (to: Exercise) => swapInRoutine(plan, 'a', to.id, ex('Bench press', ['barbell', 'bench']), to)[0].load;
+
+  it('stays with the same kit, and goes with other kit', () => {
+    expect(swap(ex('Floor press', ['barbell']))).toBe('60 kg');
+    expect(swap(ex('Dumbbell press', ['dumbbell']))).toBeUndefined();
+    expect(swap(ex('Push-up', []))).toBeUndefined();
   });
 });

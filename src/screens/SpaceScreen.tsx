@@ -12,6 +12,7 @@ import { SpaceForm } from './Spaces';
 import { activityOf } from '../lib/activities';
 import { ActivityIcon } from '../icons';
 import { displayColour } from '../lib/colours';
+import { useSessionLength } from '../useSessionLength';
 
 export default function SpaceScreen() {
   const { id = '' } = useParams();
@@ -20,6 +21,7 @@ export default function SpaceScreen() {
   // One session per tap on Start, however fast the taps.
   const { busy, run } = useBusy();
   const [editing, setEditing] = useState(false);
+  const lengthOf = useSessionLength();
   const today = isoDate();
 
   const data = useLiveQuery(async () => {
@@ -116,6 +118,7 @@ export default function SpaceScreen() {
                   {[
                     weeksLabel(r, weeks),
                     `${r.items.length} exercise${r.items.length === 1 ? '' : 's'}`,
+                    lengthOf(r.items, r.id),
                     r.logStyle === 'sets' ? 'set by set' : 'tick-off',
                   ]
                     .filter(Boolean)

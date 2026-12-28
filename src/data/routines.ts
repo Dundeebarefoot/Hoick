@@ -13,6 +13,8 @@ export interface ClassicItem {
   reps?: string;
   /** Rest between sets, in seconds. */
   rest?: number;
+  /** Exercises next to each other with the same letter are done in turn, as a superset or circuit. */
+  pair?: string;
 }
 
 export interface Classic {
@@ -28,6 +30,9 @@ export interface Classic {
 
 /** An exercise with its sets, reps and rest in seconds. */
 const x = (exercise: string, sets: number, reps: string, rest?: number): ClassicItem => ({ exercise, sets, reps, rest });
+
+/** Exercises done in turn: one set of each, then the rest. */
+const pair = (letter: string, ...items: ClassicItem[]): ClassicItem[] => items.map((i) => ({ ...i, pair: letter }));
 
 export const CLASSICS: Classic[] = [
   {
@@ -155,6 +160,24 @@ export const CLASSICS: Classic[] = [
       {
         name: 'Body weight basics',
         items: [x('Pull-up', 3, '3–8', 120), x('Push-up', 3, '8–20', 90), x('Bodyweight squat', 3, '15–25', 60), x('Bodyweight reverse lunge', 3, '10', 60), x('Glute bridge', 3, '15', 60), x('Plank', 3, '30–60 s', 60)],
+      },
+    ],
+  },
+  {
+    key: 'body-weight-pairs',
+    name: 'Body weight pairs',
+    sub: 'Pull-up bar and dip bars · 3 days a week',
+    how: 'One set of each in a pair, then rest. Once every set reaches 8 reps, swap that exercise for a harder kind and start again at 5. If 5 is too many, swap for an easier one.',
+    activity: 'bodyweight',
+    sessions: [
+      {
+        name: 'Body weight pairs',
+        items: [
+          ...pair('a', x('Pull-up', 3, '5–8', 90), x('Bodyweight split squat', 3, '5–8', 90)),
+          ...pair('b', x('Dip', 3, '5–8', 90), x('Single-leg bodyweight deadlift', 3, '5–8', 90)),
+          ...pair('c', x('Dip bar inverted row', 3, '5–8', 90), x('Push-up', 3, '5–8', 90)),
+          ...pair('d', x('Plank', 3, '30 s', 60), x('Side plank', 3, '20 s', 60), x('Arch hold', 3, '20 s', 60)),
+        ],
       },
     ],
   },

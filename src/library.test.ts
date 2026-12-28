@@ -46,4 +46,14 @@ describe('classic routines', () => {
     expect(await db.exercises.count()).toBe(5);
     expect(await db.routines.count()).toBe(4);
   });
+
+  it('keep their supersets', async () => {
+    const { routineIds } = await addClassic(CLASSICS.find((c) => c.key === 'body-weight-pairs')!);
+    const items = (await db.routines.get(routineIds[0]))!.items;
+    expect(items[0].group).toBeTruthy();
+    expect(items[0].group).toBe(items[1].group);
+    expect(items[2].group).not.toBe(items[1].group);
+    expect(items[1].eachSide).toBe(true);
+    expect(new Set(items.map((i) => i.id)).size).toBe(items.length);
+  });
 });

@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Exercise, type Routine, type RoutineItem, type Space } from '../db/schema';
 import { programmeDue, type WeekCell } from '../db/queries';
-import { isDeload } from '../lib/deload';
+import { isDeload, lightItem } from '../lib/deload';
 import { dayMonth, parseIso, weekRangeLabel, weekStart, weekdayIndex, weekdayLong } from '../lib/dates';
 import { activityLabel, activityOf, knownActivity, type ActivityKey as Activity } from '../lib/activities';
 import { cardLine, nextUpIndex, oneOffs, sessionPath, todaysCells, weekStrip, type StripDay } from '../lib/today';
@@ -20,6 +20,7 @@ import { displayColour } from '../lib/colours';
 import { paperStyle, tiltFor } from '../lib/paper';
 import { ExercisePicker } from './RoutineEdit';
 import { RoutinesBySpace } from './RoutinesBySpace';
+import { useSessionLength } from '../useSessionLength';
 import { useWide } from '../useWide';
 
 const STATE_WORD: Record<WeekCell['state'], string> = { open: '', done: ', done', skipped: ', skipped', resume: ', in progress' };
@@ -32,6 +33,7 @@ const STATE_WORD: Record<WeekCell['state'], string> = { open: '', done: ', done'
  */
 function OneOffSheet({ spaces, routines, single = false, onClose }: { spaces: Space[]; routines: Routine[]; single?: boolean; onClose: () => void }) {
   const nav = useNavigate();
+  const lengthOf = useSessionLength();
   const [picking, setPicking] = useState(single);
   // The space whose routines are showing, once one is tapped.
   const [openId, setOpenId] = useState<string>();
@@ -62,6 +64,7 @@ function OneOffSheet({ spaces, routines, single = false, onClose }: { spaces: Sp
       openId={openId}
       onOpen={setOpenId}
       disabled={busy}
+      sub={(r) => lengthOf(r.items, r.id) ?? ''}
       onPick={(r) => {
         const space = groups.find((g) => g.space.id === r.spaceId)?.space;
         void go(() => startWorkout({ spaceId: r.spaceId, routine: r, activity: activityOf(undefined, r, { space: space?.name }) }));
@@ -230,6 +233,7 @@ export default function Today() {
   const { recording } = useTrack();
   const [adding, setAdding] = useState<'any' | 'single'>();
   const nav = useNavigate();
+  const lengthOf = useSessionLength();
   // One session per tap on a one-exercise card, however fast the taps.
   const { run } = useBusy();
   const startOnce = run(async (start: () => Promise<void>) => start());
@@ -294,7 +298,7 @@ export default function Today() {
       <span className="tc-text">
         <span className="postit-tag">{space ? `${space.name} · ${activityLabel(a)}` : activityLabel(a)}</span>
         <b className="postit-title">{name}</b>
-        <span className="postit-line">{line ?? cardLine(items, state)}</span>
+        <span className="postit-line">{line ?? cardLine(items, state, state === 'open' ? lengthOf(items, key) : undefined)}</span>
       </span>
       <CardMark state={state} />
     </Link>
@@ -353,6 +357,9 @@ export default function Today() {
           {due.map(({ p, slot, routine }, i) => {
             const space = spaceById.get(p.spaceId);
             const a = activityOf(slot, routine, { programme: p.name, space: space?.name });
+            // The programme's own target when it has one. It comes first, so a long name can't push it off.
+            const planned = routine?.items.map((x) => (isDeload(p, slot.week) ? lightItem(x) : x)) ?? [];
+            const length = slot.targetMinutes ? `${slot.targetMinutes} min` : lengthOf(planned, routine?.id);
             return card(
               `${p.id}:${slot.week}-${slot.day}`,
               `/programme/${p.id}`,
@@ -368,7 +375,7 @@ export default function Today() {
                   const w = await db.workouts.get(await startWorkout({ spaceId: p.spaceId, routine, programme: p, slot }));
                   if (w) nav(sessionPath(w));
                 }),
-              `${p.name} · week ${slot.week} of ${p.weeks}${isDeload(p, slot.week) ? ' · deload' : ''}`,
+              [length, p.name, `week ${slot.week} of ${p.weeks}`, isDeload(p, slot.week) && 'deload'].filter(Boolean).join(' · '),
             );
           })}
 

@@ -67,7 +67,7 @@ export function ExerciseScreen() {
   const data = useSession(id);
   if (!data) return null;
   if (!data.workout) return <Gone text="This session no longer exists." />;
-  return <ExerciseFlow key={itemId} workout={data.workout} startId={itemId} space={data.space} sets={data.sets ?? []} exercises={data.exercises ?? []} />;
+  return <ExerciseFlow key={itemId} workout={data.workout} startId={itemId} space={data.space} sets={data.sets ?? []} exercises={data.exercises ?? []} routine={data.routine} />;
 }
 
 /**

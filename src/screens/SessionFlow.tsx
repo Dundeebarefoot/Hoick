@@ -48,6 +48,8 @@ import { exercisePath } from '../lib/restReturn';
 import { useTimer, useTimerPrefs } from '../timerContext';
 import { Chips, Field, Icon, NumInput, SectionTitle, Sheet, parseDuration, parseSigned, useFeedback } from '../ui';
 import { ExercisePicker } from './RoutineEdit';
+import { SwapSheet } from './SwapSheet';
+import { useSessionLength } from '../useSessionLength';
 import { VideoButton } from './Exercises';
 import { ExerciseTimerButton, ExerciseTimerRow, ExerciseTimerSheets, TimerBar, usePresets, type TimerSheet } from './ExerciseTimer';
 import TrackSummary, { GpxImport } from './TrackSummary';
@@ -287,6 +289,7 @@ export function FocusExercise({
   timerRow,
   info,
   onInfo,
+  onSwap,
   pin,
   inGroup,
   onLeaveTimer,
@@ -308,6 +311,8 @@ export function FocusExercise({
   /** The ⓘ sheet is open (its button is in the screen's header). */
   info: boolean;
   onInfo: (open: boolean) => void;
+  /** Do a different exercise instead. Left out when the session is over. */
+  onSwap?: () => void;
   /** Mark the exercise finished and go back to the routine. */
   onFinish: () => void;
   onAddSet: () => void;
@@ -615,6 +620,12 @@ export function FocusExercise({
         </div>
       )}
 
+      {onSwap && (
+        <button type="button" className="btn" onClick={onSwap}>
+          {Icon.swap}
+          Swap exercise
+        </button>
+      )}
       <VideoButton exercise={exercise} />
       <Link className="btn" to={`/exercise/${exercise.id}`}>
         Exercise details and history
@@ -1437,6 +1448,43 @@ function ReorderList({
   );
 }
 
+/**
+ * The question before the session's list changes, and the word after. Shared by the routine
+ * screen (swap, add, remove) and the exercise screen (swap).
+ */
+function useRoutineQuestion(w: Workout | undefined, routine: Routine | undefined, exercises: Exercise[], sets: SetEntry[]) {
+  const { confirm, toast } = useFeedback();
+  const nameOf = (i: RoutineItem) => exercises.find((e) => e.id === i.exerciseId)?.name ?? 'Exercise';
+  const entriesFor = (i: RoutineItem) => sets.filter((s) => s.itemId === i.id);
+  const loggedLine = (i: RoutineItem) => {
+    // Left and right of one set are two entries, but one set.
+    const n = new Set(loggedSets(entriesFor(i)).map((e) => e.setNo)).size;
+    return n ? `The ${n} set${n === 1 ? '' : 's'} logged for ${nameOf(i)} will be removed.` : '';
+  };
+  const sureAbout = async (i: RoutineItem, heading: string, action: string) => {
+    const line = loggedLine(i);
+    return !line || confirm({ title: heading, body: line, action, danger: true });
+  };
+
+  /**
+   * Swapping, adding or removing an exercise asks whether the routine should change too, when
+   * `routineChoice` says it can (`docs/plans/routine-from-day.md`); otherwise it is for today
+   * only, as before, with the old warning when sets would be lost. Gives back whether to change
+   * the routine as well, or undefined when the person backed out.
+   */
+  const todayOrRoutine = async (kind: ListChange, change: string, i?: RoutineItem): Promise<boolean | undefined> => {
+    if (!routineChoice(w, routine, i?.id, kind)) {
+      if (i && !(await sureAbout(i, `${change}?`, kind === 'remove' ? 'Remove exercise' : 'Swap exercise'))) return undefined;
+      return false;
+    }
+    const body = [change + '.', i ? loggedLine(i) : ''].filter(Boolean).join('\n');
+    const choice = await confirm({ title: 'Make this change to the routine?', body, action: 'Today only', second: 'Routine too' });
+    return choice && choice === 'second';
+  };
+  const done = (routineChanged: boolean) => routineChanged && toast('Routine updated.');
+  return { todayOrRoutine, done };
+}
+
 /* ── The routine screen: the day's exercises, nothing to type ── */
 
 export function RoutineList({
@@ -1466,9 +1514,10 @@ export function RoutineList({
   const nav = useNavigate();
   const back = useBack('/');
   const timer = useTimer();
-  const { confirm, toast } = useFeedback();
+  const { confirm } = useFeedback();
   const ask = useAskClaude();
   const hasClaude = useHasClaude();
+  const lengthOf = useSessionLength();
   // The part of the body asked about at the end, if one is chosen in Settings.
   const area = checkFor(w, useCheckArea());
   const [sheet, setSheet] = useState<'wrap' | 'details' | 'pick' | 'swap'>();
@@ -1487,6 +1536,9 @@ export function RoutineList({
     const last = await Promise.all(ids.split(',').filter(Boolean).map(async (id) => [id, await lastTime(db, id, mine)] as const));
     return { last: new Map(last), notes: live && routineId ? await lastNotes(db, routineId, w) : undefined };
   }, [ids, live, routineId, w?.id, w?.date, w?.startedAt]);
+
+  /** The exercise being swapped, while its sheet is open. */
+  const target = items.find((i) => i.id === swapping);
 
   const [ordering, setOrdering] = useState(false);
   const canOrder = items.length > 1 && !!(w || routine);
@@ -1528,32 +1580,7 @@ export function RoutineList({
     });
   };
 
-  const loggedLine = (i: RoutineItem) => {
-    // Left and right of one set are two entries, but one set.
-    const n = new Set(loggedSets(entriesFor(i)).map((e) => e.setNo)).size;
-    return n ? `The ${n} set${n === 1 ? '' : 's'} logged for ${nameOf(i)} will be removed.` : '';
-  };
-  const sureAbout = async (i: RoutineItem, heading: string, action: string) => {
-    const line = loggedLine(i);
-    return !line || confirm({ title: heading, body: line, action, danger: true });
-  };
-
-  /**
-   * Swapping, adding or removing an exercise asks whether the routine should change too, when
-   * `routineChoice` says it can (`docs/plans/routine-from-day.md`); otherwise it is for today
-   * only, as before, with the old warning when sets would be lost. Gives back whether to change
-   * the routine as well, or undefined when the person backed out.
-   */
-  const todayOrRoutine = async (kind: ListChange, change: string, i?: RoutineItem): Promise<boolean | undefined> => {
-    if (!routineChoice(w, routine, i?.id, kind)) {
-      if (i && !(await sureAbout(i, `${change}?`, kind === 'remove' ? 'Remove exercise' : 'Swap exercise'))) return undefined;
-      return false;
-    }
-    const body = [change + '.', i ? loggedLine(i) : ''].filter(Boolean).join('\n');
-    const choice = await confirm({ title: 'Make this change to the routine?', body, action: 'Today only', second: 'Routine too' });
-    return choice && choice === 'second';
-  };
-  const done = (routineChanged: boolean) => routineChanged && toast('Routine updated.');
+  const { todayOrRoutine, done } = useRoutineQuestion(w, routine, exercises, sets);
 
   const dropItem = async (i: RoutineItem) => {
     if (!w) return;
@@ -1629,7 +1656,10 @@ export function RoutineList({
   }
 
   // Set-up (what it is, where, the order) lives behind "⋯"; the screen is the list to pick from.
-  const status = w && w.status !== 'in_progress' ? `${w.status === 'done' ? 'Done' : 'Skipped'} ${niceDate(w.date)}` : locked ? 'Coming up' : w?.deload ? 'Deload' : '';
+  // How long it should take, until the first set is logged.
+  const length = !w || (w.status === 'in_progress' && !sets.length && !w.checked?.length) ? lengthOf(items, routineId) : undefined;
+  const word = w && w.status !== 'in_progress' ? `${w.status === 'done' ? 'Done' : 'Skipped'} ${niceDate(w.date)}` : locked ? 'Coming up' : w?.deload ? 'Deload' : '';
+  const status = [word, length].filter(Boolean).join(' · ');
   const about = [activity && activityLabel(activity), space?.name].filter(Boolean).join(' · ');
 
   return (
@@ -1920,15 +1950,16 @@ export function RoutineList({
         />
       )}
 
-      {sheet === 'swap' && swapping && w && (
-        <ExercisePicker
-          spaceId={w.spaceId}
-          title="Swap exercise"
+      {sheet === 'swap' && target && w && (
+        <SwapSheet
+          workout={w}
+          exercise={exerciseById.get(target.exerciseId)!}
+          exercises={exercises}
+          space={space}
           onClose={() => setSheet('details')}
           onPick={async (e) => {
-            const target = items.find((i) => i.id === swapping);
             setSheet('details');
-            if (!target || target.exerciseId === e.id) return;
+            if (target.exerciseId === e.id) return;
             const too = await todayOrRoutine('swap', `Swap ${nameOf(target)} for ${e.name}`, target);
             if (too === undefined) return;
             dropMethodRun(timer, w.id, target.id);
@@ -1948,8 +1979,11 @@ export function ExerciseFlow({
   space,
   sets,
   exercises,
+  routine,
 }: {
   workout: Workout;
+  /** The session's routine, which a swap can change too. */
+  routine?: Routine;
   /** The exercise opened. A superset moves between its exercises here, without leaving the screen. */
   startId: string;
   space?: Space;
@@ -1969,6 +2003,8 @@ export function ExerciseFlow({
   const [timerSheet, setTimerSheet] = useState<TimerSheet>();
   // The exercise's ⓘ sheet (logging set by set): everything not needed for the next set.
   const [info, setInfo] = useState(false);
+  const [swapping, setSwapping] = useState(false);
+  const { todayOrRoutine, done } = useRoutineQuestion(w, routine, exercises, sets);
   const presets = usePresets();
   const run = useMethodRun();
   const live = w.status === 'in_progress';
@@ -2120,7 +2156,8 @@ export function ExerciseFlow({
 
       {w.logStyle === 'sets' ? (
         <FocusExercise
-          key={item.id}
+          // A swap keeps the place but starts afresh: nothing typed for the old exercise stays.
+          key={`${item.id} ${item.exerciseId}`}
           workout={w}
           item={plan}
           pin={pin}
@@ -2138,6 +2175,7 @@ export function ExerciseFlow({
           groupNote={groupNote}
           info={info}
           onInfo={setInfo}
+          onSwap={live ? () => (setInfo(false), setSwapping(true)) : undefined}
           after={follows}
           rest={restFor(item)}
           onRest={(by) => void changeRest(item, by)}
@@ -2187,6 +2225,23 @@ export function ExerciseFlow({
         </>
       )}
 
+      {swapping && (
+        <SwapSheet
+          workout={w}
+          exercise={exercise}
+          exercises={exercises}
+          space={space}
+          onClose={() => setSwapping(false)}
+          onPick={async (e) => {
+            setSwapping(false);
+            if (e.id === exercise.id) return;
+            const too = await todayOrRoutine('swap', `Swap ${exercise.name} for ${e.name}`, item);
+            if (too === undefined) return;
+            dropMethodRun(timer, w.id, item.id);
+            done(await swapExercise(w.id, item.id, e.id, too));
+          }}
+        />
+      )}
       <ExerciseTimerSheets exercise={exercise} presets={presets ?? []} sheet={timerSheet} onSheet={setTimerSheet} />
     </div>
   );

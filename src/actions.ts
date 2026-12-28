@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useNavigate } from 'react-router-dom';
 import { db, SPACE_COLORS, uid, type Exercise, type Programme, type ProgrammeSlot, type Routine, type RoutineItem, type Setting, type Space, type TimerPreset, type Workout } from './db/schema';
 import { lastItemFor, slotKey } from './db/queries';
+import { classicItems } from './lib/classics';
 import { withDay, withoutDay } from './lib/planning';
 import { deloadFor, lightItem } from './lib/deload';
 import { daysChange, daysIn, daysOn, letterOf, readWeeks, setLetter, WEEKS_KEY, type WeekLetter, type WeekStart } from './lib/weeks';
@@ -93,11 +94,9 @@ export async function addClassic(classic: Classic, spaceId?: string): Promise<{ 
     const routineIds: string[] = [];
     for (const session of classic.sessions) {
       const items: RoutineItem[] = [];
-      for (const { exercise: name, ...target } of session.items) {
-        const builtIn = builtInFor({ name });
-        if (!builtIn) continue; // A test checks every name, so this never happens.
-        const own = await ownExercise(builtIn);
-        items.push({ id: uid(), exerciseId: own.id, ...target, eachSide: own.unilateral || undefined });
+      for (const item of classicItems(session)) {
+        const own = await ownExercise(builtInById(item.exerciseId)!);
+        items.push({ ...item, id: uid(), exerciseId: own.id, eachSide: own.unilateral || undefined });
       }
       const r: Routine = { id: uid(), spaceId: space, name: session.name, activity: classic.activity, logStyle: 'sets', description: classic.how, items, order: order++ };
       await db.routines.add(r);

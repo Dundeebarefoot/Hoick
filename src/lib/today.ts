@@ -149,9 +149,10 @@ export function sessionPath(w: Pick<Workout, 'id' | 'items'>): string {
 /**
  * The one line on a Today post-it, under the name: what the session is, or where it stands.
  * In progress and skipped say so; otherwise a one-exercise session gives its target ("3 × 10")
- * ("3 × 10", or "5 km" for one set) and a longer one its size ("4 exercises").
+ * ("3 × 10", or "5 km" for one set) and a longer one its size, with about
+ * how long it takes until it is done ("4 exercises · ~45 min").
  */
-export function cardLine(items: RoutineItem[], state: CellState): string {
+export function cardLine(items: RoutineItem[], state: CellState, length?: string): string {
   if (state === 'resume') return 'In progress';
   if (state === 'skipped') return 'Skipped';
   if (items.length === 1) {
@@ -160,7 +161,8 @@ export function cardLine(items: RoutineItem[], state: CellState): string {
     if (only.sets === 1 && only.reps && !only.eachSide && !only.method) return only.reps;
     return targetLine(only) || '1 exercise';
   }
-  return `${items.length} exercise${items.length === 1 ? '' : 's'}`;
+  const size = `${items.length} exercise${items.length === 1 ? '' : 's'}`;
+  return state === 'open' && length ? `${size} · ${length}` : size;
 }
 
 /**

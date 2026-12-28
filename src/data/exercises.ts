@@ -600,6 +600,7 @@ Tib bar raise | shins | | | Tibialis bar raise
     movement: 'push',
     list: `
 Push-up | chest | triceps, shoulders, abs | reps bw | Press-up
+Wall push-up | chest | triceps, shoulders | reps | Standing push-up; Wall press-up
 Knee push-up | chest | triceps, shoulders | reps bw | Kneeling push-up
 Incline push-up | chest | triceps, shoulders | reps bw
 Decline push-up | chest, shoulders | triceps, abs | reps bw
@@ -643,6 +644,7 @@ Superman pull | lats, upback | lowback, glutes | reps
     movement: 'legs',
     list: `
 Bodyweight squat | quads, glutes | hams | reps | Air squat
+Assisted squat | quads, glutes | hams | reps | Supported squat
 Paused bodyweight squat | quads, glutes | inner | reps
 Squat pulse | quads | glutes | reps
 Jump squat | quads, glutes | calves, cardio | reps | Squat jump

@@ -1,9 +1,9 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db, type Exercise, type Programme, type Routine, type SetEntry, type Workout } from '../db/schema';
-import { lastItemFor, lastTime, programmeWeek } from '../db/queries';
+import { lastItemFor, lastNotes, lastTime, programmeWeek, slotDate } from '../db/queries';
 import { startWorkout } from '../actions';
-import { changePlan } from './logging';
+import { addExercise, changePlan, removeExercise, reorderItems, routineChoice, swapExercise, updateRoutine } from './logging';
 import { weekStrip } from './today';
 import { activateProgramme, pauseProgramme, programmeAgain, programmeResults, resumedStart, slotsFromWeek } from './programmeRun';
 
@@ -36,6 +36,30 @@ describe('a session in a deload week', () => {
     const w = await start(4);
     expect(await changePlan(w.id, 'i', (i) => ({ ...i, sets: 1 }))).toBe(false);
     expect((await db.routines.get('r'))?.items[0].sets).toBe(4);
+  });
+  it('leaves the routine alone when its list is changed, and does not offer to', async () => {
+    await db.exercises.add({ ...squat, id: 'row', name: 'Row' });
+    await db.routines.update('r', { items: [routine.items[0], { id: 'j', exerciseId: 'row', sets: 3 }] });
+    const before = (await db.routines.get('r'))!;
+    const w = (await db.workouts.get(await startWorkout({ spaceId: 's', routine: before, programme: programme(), slot: programme().slots.find((s) => s.week === 4) })))!;
+    expect(routineChoice(w, before, 'i', 'swap')).toBe(false);
+    await reorderItems({ workoutId: w.id, routineId: 'r' }, 'j', 0);
+    expect((await db.workouts.get(w.id))?.items.map((i) => i.id)).toEqual(['j', 'i']);
+    await swapExercise(w.id, 'i', 'row', true);
+    await addExercise(w.id, 'squat', true);
+    await removeExercise(w.id, 'j', true);
+    expect(await db.routines.get('r')).toEqual(before);
+  });
+  it('stays halved when the routine is edited meanwhile', async () => {
+    const w = await start(4);
+    await updateRoutine('r', { items: [{ ...routine.items[0], sets: 6 }] });
+    expect((await db.workouts.get(w.id))?.items[0].sets).toBe(3);
+  });
+  it('shows its own note next time, but one without does not hide the note before', async () => {
+    await db.workouts.bulkAdd([session('3-2', '2027-01-13', { notes: 'Go up' }), session('4-0', '2027-01-18', { deload: 80 })]);
+    expect(await lastNotes(db, 'r')).toBe('Go up');
+    await db.workouts.update('4-0', { notes: 'Narrower grip' });
+    expect(await lastNotes(db, 'r')).toBe('Narrower grip');
   });
   it('is not the last time to go by', async () => {
     await db.workouts.bulkAdd([session('3-2', '2027-01-13'), session('4-0', '2027-01-18', { deload: 80, items: [{ id: 'i', exerciseId: 'squat', sets: 2 }] })]);
@@ -78,8 +102,17 @@ describe('pausing and switching', () => {
 
 it('fills every week from the weekly plan, A and B by turns', () => {
   const b = { ...routine, id: 'b', name: 'Other', daysB: [1] };
-  const slots = slotsFromWeek([{ ...routine, days: [0, 2] }, b], 3, true);
+  const turns = [{ monday: '2026-12-28', letter: 'A' as const }];
+  const slots = slotsFromWeek(programme({ weeks: 3 }), [{ ...routine, days: [0, 2] }, b], turns);
   expect(slots.map((s) => `${s.week}-${s.day} ${s.title}`)).toEqual(['1-0 Strength', '1-2 Strength', '2-1 Other', '3-0 Strength', '3-2 Strength']);
+});
+
+it('fills a dated programme by its real dates, whatever day it starts on', () => {
+  const b = { ...routine, id: 'b', name: 'Other', daysB: [1] };
+  // From Wednesday 30 December, in a week that is B: the Mondays and Tuesdays fall in the calendar week after.
+  const p = programme({ dated: true, startDate: '2026-12-30', weeks: 2 });
+  const slots = slotsFromWeek(p, [{ ...routine, days: [0, 2] }, b], [{ monday: '2026-12-28', letter: 'B' }]);
+  expect(slots.map((s) => `${slotDate(p, s)} ${s.title}`)).toEqual(['2027-01-04 Strength', '2027-01-06 Strength', '2027-01-12 Other']);
 });
 
 describe('the programme on the week strip', () => {

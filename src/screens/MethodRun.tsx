@@ -30,10 +30,12 @@ let current: MethodRun | undefined = recall();
 const listeners = new Set<() => void>();
 
 function setRun(run: MethodRun | undefined): void {
+  const before = current;
   current = run;
   try {
     if (run) localStorage.setItem(STORE_KEY, JSON.stringify(run));
-    else localStorage.removeItem(STORE_KEY);
+    // A run since started in another tab is not this tab's to clear.
+    else if (recall()?.id === before?.id) localStorage.removeItem(STORE_KEY);
   } catch {
     /* private mode: the run simply does not survive a reload */
   }
@@ -50,8 +52,11 @@ export function useMethodRun(): MethodRun | undefined {
   return useSyncExternalStore(subscribe, () => current);
 }
 
-/** The session a run belongs to, so it is not tidied away at midnight before its first round is saved. */
-export const runningWorkoutId = (): string | undefined => current?.workoutId;
+/**
+ * The session a run belongs to, so it is not tidied away at midnight before its first round is
+ * saved. Read afresh each time: the run may have been started in another tab.
+ */
+export const runningWorkoutId = (): string | undefined => (recall() ?? current)?.workoutId;
 
 type Timer = ReturnType<typeof useTimer>;
 

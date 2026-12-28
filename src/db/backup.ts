@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import { TABLES, type AppDB, type Exercise, type Routine, type SetEntry, type Setting, type Space, type TableName, type TimerPreset, type Workout } from './schema';
+import { TABLES, type AppDB, type Exercise, type ExerciseMethod, type Routine, type SetEntry, type Setting, type Space, type TableName, type TimerPreset, type Track, type Workout } from './schema';
 import { guessCategory } from '../lib/categories';
 import { guessActivity, guessSpaceIcon } from '../lib/activities';
 import { privateSetting, privateTimer, privateTimerLink } from './privateIds';
@@ -43,8 +43,22 @@ export const SECTION_NAMES: Record<TableName, string> = {
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const isText = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
 
-/** A session's or routine's list of exercises: there, and each one saying which exercise it is. */
-const itemsAreSound = (v: unknown): boolean => Array.isArray(v) && v.every((i) => isObject(i) && isText(i.id) && isText(i.exerciseId));
+const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+/** Something the app can do without: fine when missing, damaged when it is something else. */
+const orNone = (sound: (v: unknown) => boolean) => (v: unknown) => v == null || sound(v);
+const numbers = orNone((v) => Array.isArray(v) && v.every(isNumber));
+const number = orNone(isNumber);
+const words = orNone((v) => typeof v === 'string');
+
+/** The numbers each timed format runs on. */
+const METHOD_NUMBERS: Record<ExerciseMethod['kind'], string[]> = { emom: ['every', 'rounds'], amrap: ['seconds'], intervals: ['work', 'rest', 'rounds'] };
+const methodIsSound = orNone((v) => isObject(v) && typeof v.kind === 'string' && Object.hasOwn(METHOD_NUMBERS, v.kind) && METHOD_NUMBERS[v.kind as ExerciseMethod['kind']].every((k) => isNumber(v[k])));
+
+/** One exercise of a list: which it is, and a plan (sets, reps, ladder, format) the screens can read. */
+const itemIsSound = (i: unknown): boolean =>
+  isObject(i) && isText(i.id) && isText(i.exerciseId) && number(i.sets) && number(i.rest) && words(i.reps) && words(i.load) && numbers(i.rungs) && numbers(i.repsBySet) && methodIsSound(i.method);
+/** A session's or routine's list of exercises. */
+const itemsAreSound = (v: unknown): boolean => Array.isArray(v) && v.every(itemIsSound);
 /** A list the app can do without: fine when missing, damaged when it is something else. */
 const listOrNone = (v: unknown): boolean => v === undefined || Array.isArray(v);
 
@@ -55,7 +69,7 @@ function rowIsSound(t: TableName, row: unknown): boolean {
   if (!isText(row.id)) return false;
   if (t === 'exercises') return isText(row.name) && isText(row.measure) && listOrNone(row.links) && listOrNone(row.parts);
   if (t === 'routines') return isText(row.name) && isText(row.spaceId) && itemsAreSound(row.items);
-  if (t === 'programmes') return isText(row.name) && Array.isArray(row.slots) && row.slots.every(isObject);
+  if (t === 'programmes') return isText(row.name) && Array.isArray(row.slots) && row.slots.every((s) => isObject(s) && isNumber(s.week) && isNumber(s.day));
   if (t === 'workouts') return isText(row.date) && isText(row.status) && isText(row.spaceId) && itemsAreSound(row.items) && listOrNone(row.checked);
   if (t === 'sets') return isText(row.workoutId) && isText(row.exerciseId) && typeof row.setNo === 'number';
   if (t === 'timers') return isText(row.name) && isObject(row.spec);
@@ -111,7 +125,7 @@ export interface RestorePlan {
 
 /** What is on the device now, as far as a restore needs to know. */
 export interface Current {
-  workouts: Pick<Workout, 'id' | 'items'>[];
+  workouts: Pick<Workout, 'id' | 'items' | 'checked'>[];
   sets: SetEntry[];
 }
 
@@ -121,7 +135,8 @@ export const currentFor = async (db: AppDB): Promise<Current> => ({ workouts: aw
  * The sessions a merge would muddle. A set belongs to a place in its session's list, so if an
  * exercise was swapped, removed or logged another way since the backup, putting the old session
  * back would leave sets sitting under the wrong exercise. A session is muddled when, afterwards,
- * one of its sets (here or in the file) would not fit the exercise in its place.
+ * one of its sets (here or in the file) would not fit the exercise in its place. A tick counts as
+ * much as a set: one made here since the backup would be lost.
  */
 function muddledSessions(backup: Backup, current: Current): Set<string> {
   const here = new Map(current.workouts.map((w) => [w.id, w]));
@@ -130,9 +145,11 @@ function muddledSessions(backup: Backup, current: Current): Set<string> {
   // Logged the same way: set by set, by the round, one total…, and with the same sides.
   for (const [id, w] of inFile) {
     const mine = here.get(id);
-    const hasSets = new Set(current.sets.filter((s) => mine && s.workoutId === id).map((s) => s.itemId));
+    const ticks = mine?.checked ?? [];
+    if (ticks.some((t) => !w.checked?.includes(t))) muddled.add(id);
+    const logged = new Set([...ticks, ...current.sets.filter((s) => mine && s.workoutId === id).map((s) => s.itemId)]);
     for (const i of mine?.items ?? []) {
-      if (!hasSets.has(i.id)) continue;
+      if (!logged.has(i.id)) continue;
       const other = w.items.find((x) => x.id === i.id);
       if (!other || other.exerciseId !== i.exerciseId || savesAs(other) !== savesAs(i) || sidesOf(other).length !== sidesOf(i).length) muddled.add(id);
     }
@@ -178,6 +195,7 @@ export function restorePlan(backup: Backup, mode: ImportMode, current: Current):
   if (muddled.size) {
     if (rows.workouts) rows.workouts = (rows.workouts as Workout[]).filter((w) => !muddled.has(w.id));
     if (rows.sets) rows.sets = (rows.sets as SetEntry[]).filter((s) => !muddled.has(s.workoutId));
+    if (rows.tracks) rows.tracks = (rows.tracks as Track[]).filter((r) => !muddled.has(r.workoutId));
   }
 
   const counts: RestorePlan['counts'] = {};

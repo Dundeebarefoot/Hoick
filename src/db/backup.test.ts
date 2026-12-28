@@ -197,6 +197,46 @@ describe('merging a session changed since the backup', () => {
   });
 });
 
+describe('merging keeps what was done here', () => {
+  const item = { id: 'i1', exerciseId: 'e1' };
+  it('keeps a session ticked since the backup, with its own route', async () => {
+    const db = freshDb();
+    await db.workouts.add({ ...workout('w1'), items: [item], checked: ['i1'] });
+    await db.tracks.add({ ...route('t1', 'w1'), metres: 700 });
+    const old = file({ workouts: [{ ...workout('w1'), items: [item], checked: [] }], tracks: [{ ...route('t1', 'w1'), metres: 500 }] });
+    expect(restorePlan(old, 'merge', await currentFor(db)).left).toBe(1);
+    await importBackup(db, old, 'merge');
+    expect((await db.workouts.get('w1'))?.checked).toEqual(['i1']);
+    expect((await db.tracks.get('t1'))?.metres).toBe(700);
+  });
+  it('still merges one whose ticks are all in the file', async () => {
+    const db = freshDb();
+    await db.workouts.add({ ...workout('w1'), items: [item], checked: ['i1'] });
+    const other = file({ workouts: [{ ...workout('w1'), items: [item], checked: ['i1'], notes: 'From the file' }] });
+    await importBackup(db, other, 'merge');
+    expect((await db.workouts.get('w1'))?.notes).toBe('From the file');
+  });
+});
+
+describe('damaged plans', () => {
+  const withItem = (plan: object) => file({ workouts: [{ ...workout('w1'), items: [{ id: 'i1', exerciseId: 'e1', ...plan }] }] });
+  it.each([
+    ['rungs as text', { rungs: '54321' }],
+    ['a rung that is not a number', { repsBySet: [5, '4'] }],
+    ['a format with no rounds', { method: { kind: 'emom', every: 60 } }],
+    ['a format nobody knows', { method: { kind: 'toString' } }],
+    ['reps as a number', { reps: 5 }],
+  ])('refuses %s', (_, plan) => {
+    expect(() => validateBackup(withItem(plan))).toThrow('sessions are damaged');
+  });
+  it('accepts every kind of sound plan', () => {
+    for (const plan of [
+      {}, { sets: 3, reps: '8–12', load: '2 × 16 kg', rest: 60 }, { rungs: [3, 2, 1], sets: 2 }, { repsBySet: [5, 4, 3], rest: undefined }, { sets: null, reps: null },
+      { method: { kind: 'emom', every: 60, rounds: 10 } }, { method: { kind: 'amrap', seconds: 300 } }, { method: { kind: 'intervals', work: 30, rest: 0, rounds: 8 } },
+    ]) expect(() => validateBackup(withItem(plan))).not.toThrow();
+  });
+});
+
 describe('undoing a restore', () => {
   it('brings back the exact earlier data, then forgets the restore point', async () => {
     const db = await filled();

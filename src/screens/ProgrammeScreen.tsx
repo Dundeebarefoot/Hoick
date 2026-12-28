@@ -257,7 +257,7 @@ function ProgrammeView({ id }: { id: string }) {
     await db.programmes.add(next);
     nav(`/programme/${next.id}`);
   });
-  const fill = async () => patch({ slots: slotsFromWeek(routines, p.weeks, !!(await getWeeks())) });
+  const fill = async () => patch({ slots: slotsFromWeek(p, routines, await getWeeks()) });
   const toggleDeload = (week: number) => {
     const weeks = p.deloadWeeks ?? [];
     return patch({ deloadWeeks: weeks.includes(week) ? weeks.filter((w) => w !== week) : [...weeks, week].sort((a, b) => a - b) });

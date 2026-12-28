@@ -62,19 +62,23 @@ export function roundsDue(run: Pick<MethodRun, 'firstRound' | 'ticked' | 'method
  */
 export async function saveRounds(run: MethodRun, rounds: number[]): Promise<boolean> {
   if (!rounds.length) return false;
-  const workout = await db.workouts.get(run.workoutId);
-  let item = workout?.items.find((i) => i.id === run.itemId);
-  const exercise = item && (await db.exercises.get(item.exerciseId));
-  if (!workout || !item || !exercise || (run.exerciseId && run.exerciseId !== exercise.id)) return false;
-  if (run.pin && !item.method) {
-    await changePlan(workout.id, item.id, (i) => (i.method ? i : asTimed(i, run.method)));
-    item = asTimed(item, run.method);
+  if (run.pin) {
+    // Never onto another exercise swapped into its place.
+    const mine = (i: RoutineItem) => !run.exerciseId || i.exerciseId === run.exerciseId;
+    await changePlan(run.workoutId, run.itemId, (i) => (i.method || !mine(i) ? i : asTimed(i, run.method)));
   }
-  const byHand = new Set((await db.sets.where('workoutId').equals(workout.id).toArray()).filter((s) => s.itemId === run.itemId && hasValue(s)).map((s) => s.setNo));
-  for (const setNo of rounds) {
-    if (!byHand.has(setNo)) await saveSet(workout, item as RoutineItem, exercise, setNo, run.values);
-  }
-  return true;
+  // Looked up and saved in one go: a round logged by hand, or a swap, at the same moment comes
+  // wholly before (and is respected) or wholly after.
+  return db.transaction('rw', [db.workouts, db.exercises, db.sets, db.settings], async () => {
+    const workout = await db.workouts.get(run.workoutId);
+    const item = workout?.items.find((i) => i.id === run.itemId);
+    const exercise = item && (await db.exercises.get(item.exerciseId));
+    if (!workout || !item || !exercise || (run.exerciseId && run.exerciseId !== exercise.id)) return false;
+    const logged = await db.sets.where('workoutId').equals(workout.id).filter((s) => s.itemId === run.itemId && hasValue(s)).toArray();
+    const byHand = new Set(logged.map((s) => s.setNo));
+    for (const setNo of rounds) if (!byHand.has(setNo)) await saveSet(workout, item, exercise, setNo, run.values);
+    return true;
+  });
 }
 
 /** Remove one round's entry, leaving the others where they are (rounds keep their numbers). */

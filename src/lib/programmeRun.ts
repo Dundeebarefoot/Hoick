@@ -4,9 +4,10 @@
  */
 import { db, type Exercise, type Programme, type ProgrammeSlot, type Routine, type SetEntry, type Workout } from '../db/schema';
 import { closedSlots, hasValue, isDated, setVolume, slotDate, slotKey, trainingSlots } from '../db/queries';
-import { addDays, daysBetween, isoDate, weekStart } from './dates';
+import { addDays, daysBetween, isoDate, weekdayIndex, weekStart } from './dates';
 import { programmeCopy, routinesByDay } from './planning';
 import { isDeload } from './deload';
+import { letterOf, type WeekStart } from './weeks';
 import { usesBodyWeight } from './bodyweight';
 import { e1rm, metricValue, type Metric } from './stats';
 
@@ -51,14 +52,19 @@ export function programmeAgain(p: Programme, names: string[], today: string): Pr
   return { ...programmeCopy(p, startDate), name: `${base} ${n}` };
 }
 
-/** Every week of a programme filled from the weekly plan: Week A and Week B by turns, when there is a Week B. */
-export function slotsFromWeek(routines: Routine[], weeks: number, hasB: boolean): ProgrammeSlot[] {
-  return Array.from({ length: weeks }, (_, w) =>
-    routinesByDay(routines, hasB && w % 2 ? 'B' : 'A').flatMap((list, day) =>
-      // A programme's day holds one session: the first on the list.
-      list.slice(0, 1).map((r) => ({ week: w + 1, day, title: r.name, routineId: r.id })),
-    ),
-  ).flat();
+/**
+ * Every week of a programme filled from the weekly plan: Week A and Week B by turns, when there is
+ * a Week B. A dated one may start on any day, so each of its days is looked up by its real date.
+ */
+export function slotsFromWeek(p: Programme, routines: Routine[], weeks: WeekStart[] | undefined): ProgrammeSlot[] {
+  const plan = { A: routinesByDay(routines, 'A'), B: routinesByDay(routines, 'B') };
+  return Array.from({ length: p.weeks * 7 }, (_, n) => {
+    const slot = { week: Math.floor(n / 7) + 1, day: n % 7 };
+    const date = slotDate(p, slot);
+    const list = isDated(p) ? plan[letterOf(weekStart(date), weeks)][weekdayIndex(date)] : plan[weeks && slot.week % 2 === 0 ? 'B' : 'A'][slot.day];
+    // A programme's day holds one session: the first on the list.
+    return list.slice(0, 1).map((r) => ({ ...slot, title: r.name, routineId: r.id }));
+  }).flat();
 }
 
 /* ── What came of it ── */

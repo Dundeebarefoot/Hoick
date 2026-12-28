@@ -267,11 +267,14 @@ export async function lastItemFor(db: AppDB, exerciseId: string): Promise<ItemTe
   return fromRoutine ? pick(fromRoutine) : undefined;
 }
 
-/** The note left after the latest finished session of a routine before this one: "Notes for next time". */
+/**
+ * The note left after the latest finished session of a routine before this one: "Notes for next
+ * time". A deload with no note does not hide the one before it.
+ */
 export async function lastNotes(db: AppDB, routineId: string, before?: Pick<Workout, 'id' | 'date' | 'startedAt'>): Promise<string | undefined> {
   const earlier = (w: Workout) => !before || w.date < before.date || (w.date === before.date && w.startedAt < before.startedAt);
   const last = (await db.workouts.where('routineId').equals(routineId).toArray())
-    .filter((w) => w.status === 'done' && w.id !== before?.id && earlier(w))
+    .filter((w) => w.status === 'done' && w.id !== before?.id && earlier(w) && (!w.deload || !!w.notes?.trim()))
     .sort((a, b) => b.date.localeCompare(a.date) || b.startedAt - a.startedAt)[0];
   return last?.notes;
 }

@@ -5,7 +5,7 @@ import { db, type Exercise, type ExerciseMethod, type Routine, type RoutineItem,
 import { describeParts, formatSeconds, hasValue, lastNotes, lastTime, loadCount, methodIn, straightIn, type LastTime, loadNumber, repsNumber, targetMetres, targetSeconds } from '../db/queries';
 import { isoDate, niceDate } from '../lib/dates';
 import { countdownPhases } from '../lib/timer';
-import { lightWeight } from '../lib/deload';
+import { attachedFormat, lightWeight } from '../lib/deload';
 import { expectedWeight, lastTimeSet } from '../lib/nextSet';
 import { attachedTimer } from '../lib/exerciseTimer';
 import { buildWorkoutContext } from '../lib/claude';
@@ -69,7 +69,6 @@ import {
   runLength,
   savesAs,
   tickOffPlan,
-  timerMethod,
 } from '../lib/method';
 import { amrapValues, clearLogged, clearRound, saveAmrap } from '../lib/methodRun';
 import { countsClockRounds, eachRoundWord, oneRoundWord, withClockRounds } from '../lib/bigNumber';
@@ -337,7 +336,8 @@ export function FocusExercise({
   const [picked, setPicked] = useState<Slot>();
   // Values changed but not yet logged. Kept outside the screen too (`keptDrafts`), so going to the
   // routine list and back does not lose a weight just changed.
-  const draftKey = `${workout.id}:${item.id}`;
+  // The exercise is part of the key: what was typed for one must not turn up under its swap.
+  const draftKey = `${workout.id}:${item.id}:${exercise.id}`;
   const [draft, setDraft] = useState<Record<string, SetValues>>(() => keptDrafts.get(draftKey) ?? {});
   useEffect(() => {
     if (Object.keys(draft).length) keptDrafts.set(draftKey, draft);
@@ -1657,7 +1657,7 @@ export function RoutineList({
 
   // Set-up (what it is, where, the order) lives behind "⋯"; the screen is the list to pick from.
   // How long it should take, until the first set is logged.
-  const length = !w || (w.status === 'in_progress' && !sets.length && !w.checked?.length) ? lengthOf(items, routineId) : undefined;
+  const length = !w || (w.status === 'in_progress' && !sets.length && !w.checked?.length) ? lengthOf(items, routineId, w ?? routine) : undefined;
   const word = w && w.status !== 'in_progress' ? `${w.status === 'done' ? 'Done' : 'Skipped'} ${niceDate(w.date)}` : locked ? 'Coming up' : w?.deload ? 'Deload' : '';
   const status = [word, length].filter(Boolean).join(' · ');
   const about = [activity && activityLabel(activity), space?.name].filter(Boolean).join(' · ');
@@ -2042,7 +2042,7 @@ export function ExerciseFlow({
   // (the owner's answer, 2 December 2026); saved only when a round is logged or the sheet changed.
   const preset = presets && attachedTimer(exercise, presets);
   const inGroup = group.length > 1;
-  const pin = timerMethod(item, preset, inGroup);
+  const pin = attachedFormat(item, preset, inGroup, !!w.deload);
   const plan = pin ? asTimed(item, pin) : item;
   // The header's one-tap timer button stays for a countdown or stopwatch, and for any timer that
   // cannot be the format (in a superset, or on a ladder). An EMOM, AMRAP or intervals timer that

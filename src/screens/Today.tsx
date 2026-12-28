@@ -64,7 +64,7 @@ function OneOffSheet({ spaces, routines, single = false, onClose }: { spaces: Sp
       openId={openId}
       onOpen={setOpenId}
       disabled={busy}
-      sub={(r) => lengthOf(r.items, r.id) ?? ''}
+      sub={(r) => lengthOf(r.items, r.id, r) ?? ''}
       onPick={(r) => {
         const space = groups.find((g) => g.space.id === r.spaceId)?.space;
         void go(() => startWorkout({ spaceId: r.spaceId, routine: r, activity: activityOf(undefined, r, { space: space?.name }) }));
@@ -359,7 +359,7 @@ export default function Today() {
             const a = activityOf(slot, routine, { programme: p.name, space: space?.name });
             // The programme's own target when it has one. It comes first, so a long name can't push it off.
             const planned = routine?.items.map((x) => (isDeload(p, slot.week) ? lightItem(x) : x)) ?? [];
-            const length = slot.targetMinutes ? `${slot.targetMinutes} min` : lengthOf(planned, routine?.id);
+            const length = slot.targetMinutes ? `${slot.targetMinutes} min` : lengthOf(planned, routine?.id, { logStyle: routine?.logStyle, deload: isDeload(p, slot.week) });
             return card(
               `${p.id}:${slot.week}-${slot.day}`,
               `/programme/${p.id}`,

@@ -313,3 +313,20 @@ describe('AMRAP: the total saved as one set', () => {
     expect(stepCap(1800, 1)).toBe(1800);
   });
 });
+
+describe('a round ending at the same moment as something else', () => {
+  it('keeps a round logged by hand', async () => {
+    const { workoutId, run } = await begin();
+    const w = (await db.workouts.get(workoutId))!;
+    const item = await sessionItem(workoutId);
+    await Promise.all([saveSet(w, item, swing, 1, { reps: 7, weight: 20 }), saveRounds(run, [1])]);
+    expect(await rounds(workoutId)).toEqual([[1, 7, 20]]);
+  });
+  it('saves nothing under an exercise swapped in', async () => {
+    await db.exercises.put({ ...swing, id: 'e-other', name: 'Other' });
+    const { workoutId, run } = await begin(emom, 1, true);
+    await Promise.all([swapItem(workoutId, 'i1', 'e-other'), saveRounds({ ...run, exerciseId: swing.id }, [1])]);
+    expect(await rounds(workoutId)).toEqual([]);
+    expect(await sessionItem(workoutId)).toMatchObject({ exerciseId: 'e-other' });
+  });
+});

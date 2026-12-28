@@ -10,7 +10,6 @@ import {
   exportBackup,
   importBackup,
   restorePlan,
-  restorePointDb,
   restorePointSavedAt,
   undoRestore,
   validateBackup,
@@ -26,7 +25,7 @@ import { versionLine } from '../lib/version';
 import { readTheme, saveTheme, type ThemeChoice } from '../lib/theme';
 import { AlarmChoice } from './AlarmChoice';
 import { AutoBackupCard } from './AutoBackup';
-import { autoState, forgetAutoBackups } from '../db/autoBackup';
+import { autoState, eraseEverything, signOutAndForget } from '../db/autoBackup';
 
 const LAST_BACKUP_KEY = '#lastBackup';
 
@@ -78,9 +77,7 @@ function SyncCard({ onBackup }: { onBackup: () => Promise<void> }) {
     });
     if (!ok) return;
     try {
-      await db.cloud.logout();
-      // The automatic copies are of this account's log, so they go too.
-      await forgetAutoBackups();
+      await signOutAndForget(() => db.cloud.logout());
     } catch {
       toast('Could not sign out: there are changes still waiting to sync.');
     }
@@ -245,12 +242,8 @@ export default function Settings() {
       danger: true,
     });
     if (!ok) return;
-    await db.transaction('rw', TABLES.map((t) => db.table(t)), async () => {
-      for (const t of TABLES) await db.table(t).clear();
-    });
-    // Nothing is kept back: the copy saved for undoing a restore goes too.
-    await restorePointDb.points.clear();
-    await forgetAutoBackups();
+    // Nothing is kept back: the app's own copies go too.
+    await eraseEverything(db);
     setUrl('');
     toast('All data erased.');
   };

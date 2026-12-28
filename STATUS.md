@@ -3,6 +3,33 @@
 Last updated 28 December 2026. Work happens on `further-development`;
 pushing it to `main` publishes the app (see `CLAUDE.md`).
 
+## 28 December 2026: Codex's second review before version 1.0
+
+Codex (GPT-6.3 Astra) read `2383d79` and made 12 findings. All were real; all
+are fixed, each logic fix with a test.
+
+- **Automatic backups** could be replaced by an empty log (erasing at the wrong
+  moment, or only a space left), damaged by a write cut short, or put back by a
+  second tab. Now the log is checked and read in one go; a log with no finished
+  sessions never replaces a copy that has some; a new file is written beside
+  the old one (`…-new.json`), checked, and only then written over it; and tabs
+  take turns, erasing and signing out included.
+- Signing out also forgets the copy kept for undoing a restore.
+- **Merging a backup** keeps a session ticked here since, and its own route.
+- **Restoring** refuses a file whose ladders, formats or programme days can't be read.
+- **Timed rounds** never overwrite a round logged by hand, nor land on a
+  swapped exercise; a second tab leaves the running session open at midnight.
+- **Deloads** never change the routine's order or list. A note left in a deload
+  still shows next time, but one without a note no longer hides the one before.
+- Numbers typed for an exercise no longer turn up under its swap.
+- A dated programme fills from the weekly plan by its real dates.
+- A copy built without sync opens again.
+- Classic routines your kit is not enough for are folded under "Need more kit";
+  "Bodyweight only" is above the kit list; an attached timer in a deload runs
+  half its rounds, and the session's length says the same.
+
+Checked in a desktop browser with real files and two tabs. Not on a phone.
+
 ## 28 December 2026: smart swap, session length, body weight pairs
 
 - **Swap** offers three exercises: much the same muscles, counted the same way,

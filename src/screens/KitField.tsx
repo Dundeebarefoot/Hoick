@@ -21,16 +21,13 @@ export function KitField({
   return (
     <div className="field">
       <span>{label}</span>
-      <MultiChips ariaLabel={label} options={KIT} value={value ?? []} onChange={onChange} label={equipmentLabel} />
-      <span className="sub" style={{ fontWeight: 400 }}>
-        {value === undefined ? unset : value.length ? some : 'Bodyweight only: exercises that need kit are filtered out.'}
-      </span>
+      {/* Above the long list, since for many people one of these is the whole answer. */}
       <div className="inline">
-        <button type="button" className="btn small ghost" onClick={() => onChange([...KIT])}>
+        <button type="button" className="btn small" onClick={() => onChange([...KIT])}>
           All of it
         </button>
         {(value === undefined || value.length > 0) && (
-          <button type="button" className="btn small ghost" onClick={() => onChange([])}>
+          <button type="button" className="btn small" onClick={() => onChange([])}>
             Bodyweight only
           </button>
         )}
@@ -40,6 +37,10 @@ export function KitField({
           </button>
         )}
       </div>
+      <MultiChips ariaLabel={label} options={KIT} value={value ?? []} onChange={onChange} label={equipmentLabel} />
+      <span className="sub" style={{ fontWeight: 400 }}>
+        {value === undefined ? unset : value.length ? some : 'Bodyweight only: exercises that need kit are filtered out.'}
+      </span>
     </div>
   );
 }

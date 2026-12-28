@@ -14,7 +14,7 @@ export function useAutoBackup(): void {
   useEffect(() => {
     if (done === undefined) return;
     // A moment later, so it never competes with the screen being opened or the session being saved.
-    const wait = window.setTimeout(() => void runAutoBackup(db, today).catch(() => undefined), 2000);
+    const wait = window.setTimeout(() => void runAutoBackup(db).catch(() => undefined), 2000);
     return () => window.clearTimeout(wait);
   }, [today, done]);
 }

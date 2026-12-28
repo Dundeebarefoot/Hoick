@@ -2,11 +2,12 @@
  * About how long a session takes, to show before it starts: its sets, rests and rounds added up,
  * then put right by how long you really took the last few times. Pure.
  */
-import type { Exercise, RoutineItem, TimerPreset, Workout } from '../db/schema';
+import type { Exercise, LogStyle, RoutineItem, TimerPreset, Workout } from '../db/schema';
 import { targetMetres, targetSeconds } from '../db/queries';
+import { attachedFormat } from './deload';
 import { attachedTimer } from './exerciseTimer';
 import { runsOf } from './logging';
-import { isStraight, ladderTotal, methodPhases, tickOffPlan } from './method';
+import { asTimed, isStraight, ladderTotal, methodPhases, tickOffPlan } from './method';
 import { weekTargets } from './prescription';
 import { totalSeconds } from './timer';
 
@@ -27,6 +28,19 @@ const CARRY_LIMIT = 400;
 export interface LengthInfo {
   exercises: ReadonlyMap<string, Exercise>;
   timers: TimerPreset[];
+}
+
+/** How the session is done, which decides what an attached timer does: a routine or a session has both. */
+export interface SessionKind {
+  logStyle?: LogStyle;
+  deload?: number | boolean;
+}
+
+/** An exercise with its attached timer's rounds, as the screen it is done on will have it. */
+function withTimer(item: RoutineItem, preset: TimerPreset | undefined, inGroup: boolean, kind: SessionKind): RoutineItem {
+  if (kind.logStyle !== 'sets') return tickOffPlan(item, preset, inGroup);
+  const m = attachedFormat(item, preset, inGroup, !!kind.deload);
+  return m ? asTimed(item, m) : item;
 }
 
 /** One set of an exercise, or undefined for a distance too far to guess the pace of. */
@@ -51,7 +65,7 @@ function setSeconds(item: RoutineItem, e: Exercise, set: number): number | undef
 }
 
 /** A whole list of exercises, in seconds. Undefined when it is empty or part of it can't be told. */
-export function planSeconds(items: RoutineItem[], { exercises, timers }: LengthInfo): number | undefined {
+export function planSeconds(items: RoutineItem[], { exercises, timers }: LengthInfo, kind: SessionKind = {}): number | undefined {
   const known = items.filter((i) => exercises.has(i.exerciseId));
   if (!known.length) return undefined;
   let total = 0;
@@ -60,7 +74,7 @@ export function planSeconds(items: RoutineItem[], { exercises, timers }: LengthI
     const shared = run.find((i) => i.rest)?.rest ?? REST;
     const plans = run.map((i) => {
       const e = exercises.get(i.exerciseId)!;
-      return { e, item: tickOffPlan(i, attachedTimer(e, timers), run.length > 1) };
+      return { e, item: withTimer(i, attachedTimer(e, timers), run.length > 1, kind) };
     });
     const setsOf = (i: RoutineItem) => i.repsBySet?.length || Math.max(1, i.sets ?? 1);
     const rounds = Math.max(...plans.map((p) => setsOf(p.item)));
@@ -96,8 +110,8 @@ const median = (list: number[]): number => {
  * there beside what their own lists add up to, so it still holds after the routine is changed. A
  * list that can't be added up (a long run) goes by the minutes alone. Undefined when unknown.
  */
-export function sessionMinutes(items: RoutineItem[], info: LengthInfo, past: Workout[] = []): number | undefined {
-  const plan = planSeconds(items, info);
+export function sessionMinutes(items: RoutineItem[], info: LengthInfo, past: Workout[] = [], kind: SessionKind = {}): number | undefined {
+  const plan = planSeconds(items, info, kind);
   // One the app closed itself has minutes that may stop at the last set, or run on.
   const done = past
     .filter((w) => w.status === 'done' && !w.autoClosed && w.minutes)
@@ -107,7 +121,7 @@ export function sessionMinutes(items: RoutineItem[], info: LengthInfo, past: Wor
     return items.length && done.length >= ENOUGH ? median(done.map((w) => w.minutes!)) : undefined;
   }
   const pace = done.flatMap((w) => {
-    const planned = planSeconds(w.items, info);
+    const planned = planSeconds(w.items, info, w);
     return planned ? [(w.minutes! * 60) / planned] : [];
   });
   // A session typed in afterwards, or left open over lunch, says little: stay near the sums.

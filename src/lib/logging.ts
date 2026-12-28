@@ -1,6 +1,7 @@
 import { db, uid, type Exercise, type Measure, type Routine, type RoutineItem, type SetEntry, type Side, type Workout } from '../db/schema';
 import { formatSeconds, hasValue, loadCount, loadNumber } from '../db/queries';
 import { bodyText, usesBodyWeight, type ShownAs } from './bodyweight';
+import { lightItem } from './deload';
 import { needsOf } from './equipment';
 import { isStraight, savesAs } from './method';
 import { BODY_WEIGHT_KEY } from './stats';
@@ -185,8 +186,8 @@ export async function reorderItems(where: { workoutId?: string; routineId?: stri
     if (!shown) return;
     const order = moveItemTo(shown, itemId, at);
     if (w) await db.workouts.update(w.id, { items: order });
-    // Putting a finished session in order changes that session only.
-    if (r && (!w || w.status === 'in_progress')) await db.routines.update(r.id, { items: w ? followOrder(r.items, order) : order });
+    // Putting a finished session, or a deload, in order changes that session only.
+    if (r && (!w || (w.status === 'in_progress' && !w.deload))) await db.routines.update(r.id, { items: w ? followOrder(r.items, order) : order });
   });
 }
 
@@ -563,7 +564,9 @@ export async function updateRoutine(id: string, changes: Partial<Routine>): Prom
     for (const w of open) {
       const logged = await db.sets.where('workoutId').equals(w.id).toArray();
       const keep = new Set([...(w.checked ?? []), ...logged.flatMap((s) => (s.itemId ? [s.itemId] : []))]);
-      await db.workouts.update(w.id, followRoutine(w, before, after, keep));
+      // A deload's copy was halved when it began, so the change is halved for it too.
+      const as = (r: Routine) => (w.deload ? { ...r, items: r.items.map(lightItem) } : r);
+      await db.workouts.update(w.id, followRoutine(w, as(before), as(after), keep));
     }
   });
 }
@@ -620,14 +623,15 @@ export function removeFromRoutine(items: RoutineItem[], itemId: string): Routine
  * routine is in progress, and only for an exercise the routine has (one added just for today
  * changes today only). A single exercise on the week keeps its one exercise: it can be swapped,
  * but adding or removing is done from Plan. Removing is not offered when it would empty the routine.
+ * Never in a deload: it does not change the routine.
  */
 export function routineChoice(
-  workout: Pick<Workout, 'routineId' | 'status'> | undefined,
+  workout: Pick<Workout, 'routineId' | 'status' | 'deload'> | undefined,
   routine: Pick<Routine, 'id' | 'items' | 'single'> | undefined,
   itemId: string | undefined,
   kind: ListChange,
 ): boolean {
-  if (!workout || workout.status !== 'in_progress' || !routine || workout.routineId !== routine.id) return false;
+  if (!workout || workout.status !== 'in_progress' || workout.deload || !routine || workout.routineId !== routine.id) return false;
   if (kind === 'add') return !routine.single;
   if (!itemId || !routine.items.some((i) => i.id === itemId)) return false;
   if (kind === 'swap') return true;
@@ -636,7 +640,7 @@ export function routineChoice(
 
 /** The session's routine, if this exercise is in it: what "Routine too" would change. */
 async function routineHaving(w: Workout | undefined, itemId?: string): Promise<Routine | undefined> {
-  const r = w?.routineId ? await db.routines.get(w.routineId) : undefined;
+  const r = w?.routineId && !w.deload ? await db.routines.get(w.routineId) : undefined;
   return r && (!itemId || r.items.some((i) => i.id === itemId)) ? r : undefined;
 }
 

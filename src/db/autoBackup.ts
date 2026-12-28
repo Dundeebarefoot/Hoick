@@ -8,8 +8,8 @@
  */
 import Dexie, { type Table } from 'dexie';
 import { TABLES, type AppDB } from './schema';
-import { exportBackup, validateBackup, type Backup } from './backup';
-import { COPY_FILES, dueCopies, keptName, type CopyKind, type Stamp, type Stamps } from '../lib/autoBackup';
+import { exportBackup, restorePointDb, validateBackup, type Backup } from './backup';
+import { COPY_FILES, dueCopies, keptName, spareName, type CopyKind, type Stamp, type Stamps } from '../lib/autoBackup';
 import { isoDate } from '../lib/dates';
 
 /* The parts of the browser's file access that TypeScript does not know yet. */
@@ -76,35 +76,67 @@ async function isEmpty(db: AppDB): Promise<boolean> {
   return counts.every((n) => n === 0);
 }
 
+/** Write a file, then read it back: some phones' folders can cut a write short without saying so. */
 async function writeFile(folder: Folder, name: string, text: string): Promise<void> {
   const file = await folder.getFileHandle(name, { create: true });
   const out = await file.createWritable();
   await out.write(text);
   await out.close();
-  // Some phones' folders can cut a write short without saying so.
-  if ((await file.getFile()).size !== new Blob([text]).size) throw new Error('The backup file is incomplete.');
+  if ((await (await file.getFile()).text()) !== text) throw new Error('The backup file is incomplete.');
 }
 
-async function readFile(folder: Folder, kind: CopyKind): Promise<string | undefined> {
+async function readFile(folder: Folder, name: string): Promise<string | undefined> {
   try {
-    return await (await (await folder.getFileHandle(COPY_FILES[kind])).getFile()).text();
+    return await (await (await folder.getFileHandle(name)).getFile()).text();
   } catch (err) {
     if (err instanceof DOMException && err.name === 'NotFoundError') return undefined;
     throw err;
   }
 }
 
+/** The backup in a file's text, or undefined when there is none or it was cut short. */
+function parsed(text: string | undefined): Backup | undefined {
+  try {
+    return text ? (JSON.parse(text) as Backup) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Replace a copy without ever being left with none: a browser cannot swap two files in one go, so
+ * the new one is written beside the old, checked, and only then written over it. If that last step
+ * is cut short, the spare stays: it is the good one, and is left alone until the copy is whole.
+ */
+async function replaceCopy(folder: Folder, kind: CopyKind, text: string): Promise<void> {
+  if (parsed(await readFile(folder, COPY_FILES[kind]))) await writeFile(folder, spareName(kind), text);
+  await writeFile(folder, COPY_FILES[kind], text);
+  // Only tidying: a spare that will not go does no harm.
+  await folder.removeEntry(spareName(kind)).catch(() => undefined);
+}
+
+/** The text of a copy in the folder: the newer of the file and its spare that is whole, else whatever is there. */
+async function readCopy(folder: Folder, kind: CopyKind): Promise<string | undefined> {
+  const texts = [await readFile(folder, COPY_FILES[kind]), await readFile(folder, spareName(kind))];
+  const at = (t: string | undefined) => parsed(t)?.exportedAt ?? '';
+  return at(texts[1]) > at(texts[0]) ? texts[1] : texts[0] || texts[1];
+}
+
 async function makeCopies(db: AppDB, today: string): Promise<void> {
-  if ((await autoDb.prefs.get('off')) || (await isEmpty(db))) return;
-  const done = await db.workouts.where('status').equals('done').count();
+  if (await autoDb.prefs.get('off')) return;
   const here = Object.fromEntries((await autoDb.copies.toArray()).map((c) => [c.id, c])) as Stamps;
   const folder = await getFolder();
-  const dueHere = dueCopies(here, today, done);
-  const dueThere = folder ? dueCopies(folder.stamps, today, done) : [];
-  if (!dueHere.length && !dueThere.length) return;
-
-  // Read in one go, so a set logged meanwhile cannot leave half of itself in the copy.
-  const backup = await db.transaction('r', TABLES.map((t) => db.table(t)), () => exportBackup(db));
+  // Looked at and read in one go, so what is written is what was checked: the log cannot be erased,
+  // nor half a set logged, in between.
+  const now = await db.transaction('r', TABLES.map((t) => db.table(t)), async () => {
+    if (await isEmpty(db)) return undefined;
+    const done = await db.workouts.where('status').equals('done').count();
+    const dueHere = dueCopies(here, today, done);
+    const dueThere = folder ? dueCopies(folder.stamps, today, done) : [];
+    return dueHere.length || dueThere.length ? { done, dueHere, dueThere, backup: await exportBackup(db) } : undefined;
+  });
+  if (!now) return;
+  const { done, dueHere, dueThere, backup } = now;
   for (const id of dueHere) await autoDb.copies.put({ id, date: today, done, savedAt: backup.exportedAt, backup });
 
   if (!folder || !dueThere.length) return;
@@ -115,7 +147,7 @@ async function makeCopies(db: AppDB, today: string): Promise<void> {
     if ((await folder.handle.queryPermission?.({ mode: 'readwrite' })) === 'prompt') throw new Error('No access');
     const text = JSON.stringify(backup);
     for (const id of dueThere) {
-      await writeFile(folder.handle, COPY_FILES[id], text);
+      await replaceCopy(folder.handle, id, text);
       stamps[id] = { date: today, done };
     }
   } catch {
@@ -128,14 +160,19 @@ async function makeCopies(db: AppDB, today: string): Promise<void> {
   });
 }
 
-/** One at a time: a second call waits for the first, then finds little or nothing left to do. */
+/**
+ * One at a time: a second call waits for the first, then finds little or nothing left to do. The
+ * browser's own lock makes that so across tabs too, and lets go if a tab is closed half-way.
+ */
 let queue: Promise<unknown> = Promise.resolve();
 const inTurn = <T>(job: () => Promise<T>): Promise<T> => {
-  const mine = queue.then(job);
+  const locks = globalThis.navigator?.locks;
+  const mine = queue.then(async () => (locks ? await locks.request('hoick-auto-backup', job) : await job()));
   queue = mine.catch(() => undefined);
   return mine;
 };
-export const runAutoBackup = (db: AppDB, today = isoDate()): Promise<void> => inTurn(() => makeCopies(db, today));
+/** `today` is read when its turn comes: a tab left open overnight must not put yesterday's date on a copy. */
+export const runAutoBackup = (db: AppDB, today?: string): Promise<void> => inTurn(() => makeCopies(db, today ?? isoDate()));
 
 /** What came of choosing a folder. `found` is a backup in it that an empty app could be filled from. */
 export type FolderResult = { found?: Backup };
@@ -152,7 +189,7 @@ export const startFolder = (db: AppDB, handle: Folder, now = new Date()): Promis
     if (!same) {
       const empty = await isEmpty(db);
       for (const kind of ['latest', 'monthly'] as const) {
-        const text = await readFile(handle, kind);
+        const text = await readCopy(handle, kind);
         if (!text) continue;
         await writeFile(handle, keptName(kind, now), text);
         if (!empty || found) continue;
@@ -183,18 +220,41 @@ export async function allowFolderAgain(db: AppDB): Promise<boolean> {
   if (!folder) return false;
   try {
     if ((await folder.handle.requestPermission?.({ mode: 'readwrite' })) === 'denied') return false;
+    await inTurn(async () => {
+      const row = await getFolder();
+      if (!row) return;
+      // A copy still there keeps its date, so Monthly is not replaced early. One that has gone, or
+      // was cut short, is forgotten here and so written afresh.
+      const stamps = { ...row.stamps };
+      for (const kind of ['latest', 'monthly'] as const) if (!parsed(await readFile(row.handle, COPY_FILES[kind]))) delete stamps[kind];
+      await autoDb.prefs.put({ ...row, stamps, stopped: false });
+    });
+    await runAutoBackup(db);
   } catch {
     return false;
   }
-  // The files may have gone with the folder, so both are written afresh.
-  await autoDb.prefs.put({ ...folder, stamps: {} });
-  await runAutoBackup(db);
   return !(await getFolder())?.stopped;
 }
 
-/** Forget the copies and the folder, for "Erase all data" and signing out. Files in the folder stay. */
-export const forgetAutoBackups = (): Promise<void> =>
+/** Every copy on this device: the app's own, the one for undoing a restore, and the link to the folder. */
+async function forgetCopies(): Promise<void> {
+  await autoDb.copies.clear();
+  await autoDb.prefs.delete('folder');
+  await restorePointDb.points.clear();
+}
+
+/** Delete the log and every copy of it on this device. Files in the folder stay. */
+export const eraseEverything = (db: AppDB): Promise<void> =>
   inTurn(async () => {
-    await autoDb.copies.clear();
-    await autoDb.prefs.delete('folder');
+    await db.transaction('rw', TABLES.map((t) => db.table(t)), async () => {
+      for (const t of TABLES) await db.table(t).clear();
+    });
+    await forgetCopies();
+  });
+
+/** Sign out of sync, then forget the copies here: they are of that person's log. Nothing goes if signing out fails. */
+export const signOutAndForget = (signOut: () => Promise<unknown>): Promise<void> =>
+  inTurn(async () => {
+    await signOut();
+    await forgetCopies();
   });

@@ -118,7 +118,7 @@ export default function SpaceScreen() {
                   {[
                     weeksLabel(r, weeks),
                     `${r.items.length} exercise${r.items.length === 1 ? '' : 's'}`,
-                    lengthOf(r.items, r.id),
+                    lengthOf(r.items, r.id, r),
                     r.logStyle === 'sets' ? 'set by set' : 'tick-off',
                   ]
                     .filter(Boolean)

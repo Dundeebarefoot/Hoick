@@ -20,11 +20,18 @@ export const COPY_FILES: Record<CopyKind, string> = {
   monthly: 'hoick-backup-monthly.json',
 };
 
-/** The copies to make now. Monthly comes last, so a write cut short never spoils both. */
+/** Where a new copy goes until it is known to be whole; the old one stays put until then. */
+export const spareName = (kind: CopyKind): string => COPY_FILES[kind].replace('.json', '-new.json');
+
+/**
+ * The copies to make now. Monthly comes last, so a write cut short never spoils both. A log with
+ * no finished sessions never takes the place of a copy that has some, whatever else is in it.
+ */
 export function dueCopies(saved: Stamps, today: string, done: number): CopyKind[] {
   const due: CopyKind[] = [];
-  if (saved.latest?.date !== today || saved.latest.done !== done) due.push('latest');
-  if (saved.monthly?.date.slice(0, 7) !== today.slice(0, 7)) due.push('monthly');
+  const loses = (s?: Stamp) => !done && !!s?.done;
+  if ((saved.latest?.date !== today || saved.latest.done !== done) && !loses(saved.latest)) due.push('latest');
+  if (saved.monthly?.date.slice(0, 7) !== today.slice(0, 7) && !loses(saved.monthly)) due.push('monthly');
   return due;
 }
 

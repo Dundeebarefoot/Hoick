@@ -2,31 +2,46 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type RoutineItem } from '../db/schema';
-import { CLASSICS } from '../data/routines';
-import { classicItems, classicLength } from '../lib/classics';
+import { CLASSICS, type Classic } from '../data/routines';
+import { classicFits, classicItems, classicLength } from '../lib/classics';
 import { builtInById } from '../lib/library';
-import { addClassic } from '../actions';
+import { addClassic, getMyKit } from '../actions';
+import { kitOf } from '../lib/equipment';
 import { ActivityIcon } from '../icons';
-import { Chips, Icon, Page, SectionTitle, useBusy, useFeedback } from '../ui';
+import { Chips, FoldCard, Icon, Page, SectionTitle, useBusy, useFeedback } from '../ui';
 
-/** The classic routines that come with the app. `?space=` remembers the space it was opened from. */
+/**
+ * The classic routines that come with the app: the ones your kit is enough for, with the rest folded
+ * away. `?space=` remembers the space it was opened from, whose own kit then counts.
+ */
 export function ClassicList() {
   const [params] = useSearchParams();
   const space = params.get('space');
+  const saved = useLiveQuery(async () => ({ kit: kitOf(space ? await db.spaces.get(space) : undefined) ?? (await getMyKit()) }), [space]);
+  if (!saved) return null;
+  const { kit } = saved;
+  const fits = kit ? CLASSICS.filter((c) => classicFits(c, kit)) : [];
+  // No kit said, or none that fit: nothing is held back.
+  const first = fits.length ? fits : CLASSICS;
+  const rest = CLASSICS.filter((c) => !first.includes(c));
+  const row = (c: Classic) => (
+    <Link key={c.key} to={`/classics/${c.key}${space ? `?space=${space}` : ''}`} className="row">
+      <span className="space-ico">{ActivityIcon[c.activity]}</span>
+      <div className="grow">
+        <div className="title">{c.name}</div>
+        <div className="sub">{c.sub}</div>
+      </div>
+      {Icon.chevRight}
+    </Link>
+  );
   return (
     <Page title="Classic routines" back>
-      <div className="card flush">
-        {CLASSICS.map((c) => (
-          <Link key={c.key} to={`/classics/${c.key}${space ? `?space=${space}` : ''}`} className="row">
-            <span className="space-ico">{ActivityIcon[c.activity]}</span>
-            <div className="grow">
-              <div className="title">{c.name}</div>
-              <div className="sub">{c.sub}</div>
-            </div>
-            {Icon.chevRight}
-          </Link>
-        ))}
-      </div>
+      <div className="card flush">{first.map(row)}</div>
+      {rest.length > 0 && (
+        <FoldCard title="Need more kit" count={rest.length}>
+          {rest.map(row)}
+        </FoldCard>
+      )}
     </Page>
   );
 }

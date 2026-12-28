@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Exercise, RoutineItem, Workout } from '../db/schema';
 import { CLASSICS } from '../data/routines';
-import { classicItems, classicLength } from './classics';
+import { classicFits, classicItems, classicLength } from './classics';
+import type { EquipmentKey } from './equipment';
 import { lengthLabel, planSeconds, sessionMinutes } from './length';
 
 const ex = (id: string, more: Partial<Exercise> = {}): Exercise => ({ id, name: id, measure: 'reps', links: [], ...more });
@@ -37,11 +38,26 @@ describe('adding a session up', () => {
     expect(secs(item('timed'))).toBe(720);
   });
 
+  it('goes by the rounds the session will offer', () => {
+    const plan = [item('timed', { sets: 5 })];
+    // Ticked off, the timer follows the plan. Set by set, the timer is the plan; in a deload, half of it.
+    expect(planSeconds(plan, info, { logStyle: 'session' })).toBe(300);
+    expect(planSeconds(plan, info, { logStyle: 'sets' })).toBe(720);
+    expect(planSeconds(plan, info, { logStyle: 'sets', deload: 100 })).toBe(360);
+  });
+
   it('does not guess the pace of a run, nor the length of nothing', () => {
     expect(secs(item('squat', { sets: 1 }), item('run', { reps: '5 km' }))).toBeUndefined();
     expect(secs()).toBeUndefined();
     expect(secs(item('gone'))).toBeUndefined();
   });
+});
+
+it('knows which classics a kit is enough for', () => {
+  const fits = (kit: EquipmentKey[]) => CLASSICS.filter((c) => classicFits(c, kit)).map((c) => c.key);
+  expect(fits([])).not.toContain('beginner-barbell');
+  expect(fits([]).length).toBeGreaterThan(0);
+  expect(fits(['barbell', 'bench'])).toContain('beginner-barbell');
 });
 
 describe('your own pace', () => {

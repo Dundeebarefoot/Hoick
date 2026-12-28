@@ -1,5 +1,6 @@
 import type { Classic } from '../data/routines';
 import type { RoutineItem } from '../db/schema';
+import { missingFrom, type EquipmentKey } from './equipment';
 import { BUILT_IN, builtInFor, type BuiltIn } from './library';
 import { lengthLabel, sessionMinutes } from './length';
 import { normaliseGroups } from './logging';
@@ -15,6 +16,10 @@ export function classicItems(session: ClassicSession): RoutineItem[] {
   });
   return normaliseGroups(items);
 }
+
+/** Whether every exercise in a classic can be done with this kit. */
+export const classicFits = (c: Classic, kit: readonly EquipmentKey[]): boolean =>
+  c.sessions.every((s) => s.items.every((i) => !missingFrom(builtInFor({ name: i.exercise })!, kit).length));
 
 const BY_ID = new Map<string, BuiltIn>(BUILT_IN.map((e) => [e.id, e]));
 

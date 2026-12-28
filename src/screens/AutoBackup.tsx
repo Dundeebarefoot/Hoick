@@ -61,10 +61,16 @@ export function BackupStep() {
 }
 
 /** One quiet row on Today while a log with sessions in it has no copy outside the app. */
-export function BackupNudge() {
+export const BackupNudge = () => (db.cloud ? <NudgeWithSync /> : <Nudge signedIn={false} />);
+
+/** Apart, because there is no account to watch in a copy of the app built without sync. */
+function NudgeWithSync() {
+  return <Nudge signedIn={!!useObservable(db.cloud.currentUser)?.isLoggedIn} />;
+}
+
+function Nudge({ signedIn }: { signedIn: boolean }) {
   const { toast } = useFeedback();
   const choose = useChooseFolder();
-  const user = useObservable(db.cloud?.currentUser);
   const data = useLiveQuery(async () => {
     const [state, done, last] = await Promise.all([autoState(), db.workouts.where('status').equals('done').count(), db.settings.get('#lastBackup')]);
     return { state, done, last: last?.value as string | undefined };
@@ -73,7 +79,7 @@ export function BackupNudge() {
   const { folder } = data.state;
   const stopped = !!folder?.stopped;
   const recent = !!data.last && daysBetween(data.last, isoDate()) <= REMIND_AFTER;
-  if (folder ? !stopped : recent || user?.isLoggedIn) return null;
+  if (folder ? !stopped : recent || signedIn) return null;
 
   const row = (title: string, sub: string) => (
     <>

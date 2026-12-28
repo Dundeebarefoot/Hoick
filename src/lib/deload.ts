@@ -4,7 +4,8 @@
  * same (https://pmc.ncbi.nlm.nih.gov/articles/PMC10511399/). So: half the sets, and the usual
  * weight unless a lighter one is chosen. "Half" is this app's choice: the study settled on no number. Pure.
  */
-import type { Programme, RoutineItem } from '../db/schema';
+import type { ExerciseMethod, Programme, RoutineItem, TimerPreset } from '../db/schema';
+import { timerMethod } from './method';
 
 /** What of the usual weight can be offered, in per cent. */
 export const DELOAD_LOADS = [100, 90, 80] as const;
@@ -17,14 +18,24 @@ export const deloadFor = (p: Pick<Programme, 'deloadWeeks' | 'deloadLoad'>, week
 
 const half = (n: number) => Math.max(1, Math.ceil(n / 2));
 
+/** Half the rounds, or half the time to the next half minute. */
+const lightMethod = (m: ExerciseMethod): ExerciseMethod =>
+  m.kind === 'amrap' ? { ...m, seconds: Math.max(30, Math.ceil(m.seconds / 60) * 30) } : { ...m, rounds: half(m.rounds) };
+
+/** The format an exercise's attached timer gives it when logging set by set (`timerMethod`): half of it in a deload. */
+export function attachedFormat(item: RoutineItem, preset: Pick<TimerPreset, 'spec'> | undefined, inGroup: boolean, deload: boolean): ExerciseMethod | undefined {
+  const m = timerMethod(item, preset, inGroup);
+  return m && deload ? lightMethod(m) : m;
+}
+
 /**
  * An exercise at half its work, rounded up: half the sets, rounds or time. A ladder with rests
  * keeps its rungs, each with half the reps. One set stays one set.
  */
 export function lightItem(item: RoutineItem): RoutineItem {
   const m = item.method;
-  if (m?.kind === 'amrap') return { ...item, method: { ...m, seconds: Math.max(30, Math.ceil(m.seconds / 60) * 30) } };
-  if (m) return { ...item, method: { ...m, rounds: half(m.rounds) }, ...(item.sets ? { sets: half(item.sets) } : {}) };
+  if (m?.kind === 'amrap') return { ...item, method: lightMethod(m) };
+  if (m) return { ...item, method: lightMethod(m), ...(item.sets ? { sets: half(item.sets) } : {}) };
   if (item.repsBySet?.length) return { ...item, repsBySet: item.repsBySet.map(half) };
   return item.sets ? { ...item, sets: half(item.sets) } : item;
 }

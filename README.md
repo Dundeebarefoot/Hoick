@@ -2,17 +2,18 @@
 
 A phone-first training log that installs to the home screen and works offline.
 
-- **Spaces** keep each kind of training apart (home, gym, outdoors, swim, mobility — or your own).
-- **Routines** are logged either set by set (weight × reps, with last time shown) or as a tick-off session (minutes, effort, notes, and how your back or another part feels if you ask for it). Sets can be added or removed as you go, exercises reordered, swapped, added or dropped (a swap, add or drop asks "Today only" or "Routine too", so the routine can follow what you actually do). A swap offers three that work the same muscles with the kit you have, easier, similar and harder where that is known. About how long a session takes shows before you start. The bar across the top jumps between exercises. Routines handle ladders, left/right sets, supersets and complexes.
-- **Programmes** lay sessions out week by week and put the next one on the Today screen. Weeks can be copied or repeated, days moved, and whole programmes duplicated. Any week can be a deload (half the sets). Pause one, switch to another and pick it up later; each keeps its results.
+- **Plan** shows your programmes as cards: the ones in use fill your week, the rest wait with their results kept. One tap switches. Start a new one from scratch or from a preset such as Starting Strength or the Recommended Routine.
+- **Places** (home, gym, outdoors, pool — or your own) say what equipment you have where. Switch one off and what only it can do is left out.
+- **Routines** are logged either set by set (weight × reps, with last time shown) or as a tick-off session (minutes, effort, notes, and how your back or another part feels if you ask for it). Sets can be added or removed as you go, exercises reordered, swapped, added or dropped (a swap, add or drop asks "Today only" or "Routine too", so the routine can follow what you actually do). A swap offers three that work the same muscles with the equipment you have, easier, similar and harder where that is known. About how long a session takes shows before you start. The bar across the top jumps between exercises. Routines handle ladders, left/right sets, supersets and complexes.
+- **Programmes** hold routines that repeat every week, or lay sessions out week by week and put the next one on the Today screen. Weeks can be copied or repeated, days moved, and whole programmes duplicated. Any week can be a deload (half the sets). Pause one, switch to another and pick it up later; each keeps its results.
 - **Week A and Week B** (optional): two weekly schedules that take turns every Monday, as tabs at the top of Plan. One tap makes this week A or B.
 - **Timer** with saved, editable timers: intervals (rounds, sets of rounds, warm-up, cool-down), EMOM, AMRAP, countdown and a stopwatch, with the screen kept awake.
 - **GPS tracking** for runs, walks and rides: a live map (Leaflet and OpenStreetMap), time, distance, pace and splits, with GPX import and export.
-- **Passes**: keep a gym entry code one tap from Today, with a scanner for QR codes and barcodes.
+- **Passes**: keep a gym entry code one tap from Today, with a scanner for QR codes and barcodes. Both can be buttons in the bottom bar (More → Bottom bar).
 - **Progress** and a **calendar** under Plan: weekly volume, records, personal bests and consistency.
 - **Spreadsheet** (Review → Spreadsheet): what you did, each week's totals and every set, as an Excel file to keep or send to someone.
-- **Profile** for the kit you have, so the exercise lists show only what you can do with it, and your body weight.
-- **Library** for your own notes, about 1,000 built-in exercises to filter by body part and kit (traps, with only kettlebells), classic routines to copy and change, plus "Ask Claude" buttons that copy the relevant context and open your Claude Project.
+- **Profile** for your body weight and the equipment of any place that has not said.
+- **Library** for your own notes, about 1,000 built-in exercises to filter by body part and equipment, plus "Ask Claude" buttons that copy the relevant context and open your Claude Project.
 
 ## Where your data lives
 
@@ -87,7 +88,7 @@ The build uses relative paths and hash routing, so it works under any repository
 - `src/db` — database schema, history queries, backup import/export
 - `src/lib` — pure logic with tests: dates, timer recipes, set logging, route maths, planning, statistics, scanning
 - `src/screens` — one file per screen
-- `src/data` — the built-in exercises, classic routines and suggested videos
+- `src/data` — the built-in exercises, preset programmes and suggested videos
 - `src/ui.tsx`, `src/charts.tsx` — shared components and charts
 - `src/timerContext.tsx`, `src/trackContext.tsx` — the running timer and the GPS recording
 - `src/sync.ts`, `src/actions.ts` — sync configuration and data actions

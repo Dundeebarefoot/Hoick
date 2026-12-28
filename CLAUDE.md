@@ -96,14 +96,19 @@ briefly in plain English, and keep the code simple and well commented.
 - `src/lib` — pure logic with tests
 - `src/screens` — one file per screen
 - `src/data` — what comes with the app: the exercises (`exercises.ts`, one a
-  line, explained at its top), the classic routines (`routines.ts`) and the
+  line, explained at its top), the preset programmes (`routines.ts`) and the
   suggested videos. None of it is in the database: using or changing a built-in
-  exercise or routine makes the user's own copy (`ownExercise`, `addClassic` in
+  exercise or preset makes the user's own copy (`ownExercise`, `addPreset` in
   `src/actions.ts`)
 - `src/ui.tsx`, `src/charts.tsx`, `src/icons.tsx` — shared components
 - `src/timerContext.tsx`, `src/trackContext.tsx` — the running timer and the
   GPS recording
 - `src/sync.ts`, `src/actions.ts` — sync configuration and data actions
+
+**Words:** on screen it is "place" and "equipment"; the code still says `Space`
+and `kit`, as the database does. A routine belongs to a programme
+(`Routine.programmeId`); one that `repeats` fills the same days every week, and
+only programmes in use are on the schedule (`src/lib/schedule.ts`).
 
 ## Useful commands
 

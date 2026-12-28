@@ -116,10 +116,10 @@ export function Library() {
           </div>
           {Icon.chevRight}
         </Link>
-        <Link to="/classics" className="row">
+        <Link to="/programme/new" className="row">
           {Icon.plan}
           <div className="grow">
-            <div className="title">Classic routines</div>
+            <div className="title">Programme presets</div>
           </div>
           {Icon.chevRight}
         </Link>

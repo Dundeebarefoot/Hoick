@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { db } from '../db/schema';
+import { db, type Programme } from '../db/schema';
+import { sessionsOf } from '../lib/programmeRun';
 import { isoDate } from '../lib/dates';
 import { download } from '../lib/download';
 import { logTables, type LogScope } from '../lib/spreadsheet';
@@ -20,7 +21,7 @@ const canShare = (): boolean => {
 };
 
 /** The log as a spreadsheet, to keep or send to someone. With a programme, just that programme's sessions. */
-export function SpreadsheetSheet({ programme, onClose }: { programme?: { id: string; name: string }; onClose: () => void }) {
+export function SpreadsheetSheet({ programme, onClose }: { programme?: Programme; onClose: () => void }) {
   const { toast } = useFeedback();
   const [range, setRange] = useState<(typeof RANGES)[number]>(programme ? 0 : 12);
   const { busy, run } = useBusy();
@@ -35,7 +36,7 @@ export function SpreadsheetSheet({ programme, onClose }: { programme?: { id: str
       db.tracks.toArray(),
     ]);
     const scope: LogScope = programme ? { programmeId: programme.id } : { since: range ? weeksAgo(today, range) : undefined };
-    const tables = logTables({ exercises, programmes, workouts, sets, tracks }, scope, today);
+    const tables = logTables({ exercises, programmes, workouts: programme ? sessionsOf(programme, workouts, await db.routines.toArray()) : workouts, sets, tracks }, scope, today);
     if (!tables[0].rows.length) return toast('No finished sessions to put in it yet.');
     // Only letters, numbers and dashes, so every system takes the name.
     const about = programme ? programme.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'programme' : 'workouts';

@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { addClassic, ownExercise } from './actions';
+import { addPreset, getWeeks, ownExercise } from './actions';
 import { CLASSICS } from './data/routines';
 import { db } from './db/schema';
 import { BUILT_IN, builtInFor } from './lib/library';
@@ -8,7 +8,7 @@ import { BUILT_IN, builtInFor } from './lib/library';
 const swing = builtInFor({ name: 'Kettlebell swing' })!;
 
 beforeEach(async () => {
-  await Promise.all([db.exercises.clear(), db.routines.clear(), db.spaces.clear()]);
+  await Promise.all([db.exercises.clear(), db.routines.clear(), db.spaces.clear(), db.programmes.clear(), db.settings.clear()]);
 });
 
 describe('using a built-in exercise', () => {
@@ -27,29 +27,42 @@ describe('using a built-in exercise', () => {
   });
 });
 
-describe('classic routines', () => {
+describe('presets', () => {
   it('use only exercises that come with the app, by their own names', () => {
     const known = new Set(BUILT_IN.map((e) => e.name));
     expect(CLASSICS.flatMap((c) => c.sessions.flatMap((s) => s.items.map((i) => i.exercise))).filter((n) => !known.has(n))).toEqual([]);
   });
 
-  it('are added as copies, sharing exercises, in a new Home when there is no space', async () => {
-    const classic = CLASSICS.find((c) => c.key === 'beginner-barbell')!;
-    const { spaceId, routineIds } = await addClassic(classic);
-    expect((await db.spaces.get(spaceId))?.name).toBe('Home');
-    const [a, b] = await db.routines.bulkGet(routineIds);
-    expect([a?.name, b?.name]).toEqual(['Barbell A', 'Barbell B']);
-    expect(a!.days).toBeUndefined();
-    expect(a!.items[0].exerciseId).toBe(b!.items[0].exerciseId); // The squat is one exercise in both.
-    expect(await db.exercises.count()).toBe(5);
-    await addClassic(classic, spaceId);
-    expect(await db.exercises.count()).toBe(5);
-    expect(await db.routines.count()).toBe(4);
+  it('are added as a programme, on their days, in a new Home when there is no place', async () => {
+    const preset = CLASSICS.find((c) => c.key === 'starting-strength')!;
+    const id = await addPreset(preset, { name: 'Winter' });
+    expect(await db.programmes.get(id)).toMatchObject({ name: 'Winter', repeats: true, active: true });
+    expect((await db.spaces.toArray()).map((s) => s.name)).toEqual(['Home']);
+    const [a, b] = (await db.routines.toArray()).sort((x, y) => x.order - y.order);
+    expect(a).toMatchObject({ name: 'Starting Strength A', programmeId: id, days: [0, 4], daysB: [2] });
+    expect(b).toMatchObject({ days: [2], daysB: [0, 4] });
+    expect(await getWeeks()).toBeTruthy(); // A B A, then B A B, needs a Week B.
+    expect(a.items[0].exerciseId).toBe(b.items[0].exerciseId); // The squat is one exercise in both.
+    expect(await db.exercises.count()).toBe(4);
+
+    // A second waits behind the first, shares its exercises and has a name of its own.
+    const again = await addPreset(preset, { name: 'Winter' });
+    expect(await db.programmes.get(again)).toMatchObject({ name: 'Winter 2', active: false });
+    expect(await db.exercises.count()).toBe(4);
+  });
+
+  it('that are the same every week leave Week B alone, but fill it when there is one', async () => {
+    const preset = CLASSICS.find((c) => c.key === 'push-pull-legs')!;
+    await addPreset(preset);
+    expect(await getWeeks()).toBeUndefined();
+    expect((await db.routines.toArray()).some((r) => r.daysB)).toBe(false);
+    await addPreset(CLASSICS.find((c) => c.key === 'stronglifts')!);
+    expect((await db.routines.toArray()).find((r) => r.name === 'Push')?.daysB).toEqual([0]);
   });
 
   it('keep their supersets', async () => {
-    const { routineIds } = await addClassic(CLASSICS.find((c) => c.key === 'body-weight-pairs')!);
-    const items = (await db.routines.get(routineIds[0]))!.items;
+    await addPreset(CLASSICS.find((c) => c.key === 'recommended-routine')!);
+    const items = (await db.routines.toArray())[0].items;
     expect(items[0].group).toBeTruthy();
     expect(items[0].group).toBe(items[1].group);
     expect(items[2].group).not.toBe(items[1].group);

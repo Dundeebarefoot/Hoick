@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/schema';
 import { formatSeconds, programmeProgress } from '../db/queries';
 import { BarChart } from '../charts';
-import { programmeResults, type LiftResult } from '../lib/programmeRun';
+import { programmeResults, sessionsOf, type LiftResult } from '../lib/programmeRun';
 import { formatVolume } from '../lib/stats';
 import { Icon, InfoTip, Page, SectionTitle } from '../ui';
 import { SpreadsheetSheet } from './SpreadsheetSheet';
@@ -21,7 +21,7 @@ export default function ProgrammeResults() {
   const data = useLiveQuery(async () => {
     const programme = await db.programmes.get(id);
     if (!programme) return { programme: undefined };
-    const workouts = await db.workouts.where('programmeId').equals(id).toArray();
+    const workouts = sessionsOf(programme, await db.workouts.toArray(), await db.routines.toArray());
     const [sets, exercises] = await Promise.all([db.sets.where('workoutId').anyOf(workouts.map((w) => w.id)).toArray(), db.exercises.toArray()]);
     return { programme, progress: programmeProgress(programme, workouts), ...programmeResults(programme, workouts, sets, exercises) };
   }, [id]);
@@ -40,7 +40,7 @@ export default function ProgrammeResults() {
       <div className="stat-grid">
         <div className="stat">
           <b>
-            {progress.done} of {progress.total}
+            {p.repeats ? weeks.reduce((a, w) => a + w.sessions, 0) : `${progress.done} of ${progress.total}`}
           </b>
           <span>sessions</span>
         </div>

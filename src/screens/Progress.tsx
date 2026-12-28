@@ -83,9 +83,9 @@ export function ProgressBody() {
     <>
       <Chips options={RANGES} value={range} onChange={(v) => v != null && setRange(v)} label={(r) => RANGE_LABEL[r]} />
       {data.spaces.length > 1 && (
-        <Field label="Space">
+        <Field label="Place">
           <select value={spaceId} onChange={(e) => setSpaceId(e.target.value)}>
-            <option value="">All spaces</option>
+            <option value="">All places</option>
             {data.spaces.map((sp) => (
               <option key={sp.id} value={sp.id}>
                 {sp.name}

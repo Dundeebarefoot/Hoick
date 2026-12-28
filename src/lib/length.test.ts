@@ -55,9 +55,9 @@ describe('adding a session up', () => {
 
 it('knows which classics a kit is enough for', () => {
   const fits = (kit: EquipmentKey[]) => CLASSICS.filter((c) => classicFits(c, kit)).map((c) => c.key);
-  expect(fits([])).not.toContain('beginner-barbell');
+  expect(fits([])).not.toContain('starting-strength');
   expect(fits([]).length).toBeGreaterThan(0);
-  expect(fits(['barbell', 'bench'])).toContain('beginner-barbell');
+  expect(fits(['barbell', 'bench'])).toContain('starting-strength');
 });
 
 describe('your own pace', () => {
@@ -92,7 +92,7 @@ describe('the label', () => {
   });
 
   it('keeps the pairs of a classic', () => {
-    const pairs = classicItems(CLASSICS.find((c) => c.key === 'body-weight-pairs')!.sessions[0]);
+    const pairs = classicItems(CLASSICS.find((c) => c.key === 'recommended-routine')!.sessions[0]);
     expect(pairs.map((i) => i.group)).toEqual(['g0', 'g0', 'g2', 'g2', 'g4', 'g4', 'g6', 'g6', 'g6']);
   });
 });

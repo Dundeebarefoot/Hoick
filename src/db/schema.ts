@@ -8,6 +8,7 @@ import type { Movement } from '../lib/movement';
 import type { Muscle } from '../lib/muscles';
 import type { CheckArea } from '../lib/check';
 import { privateSetting, privateTimer, privateTimerLink } from './privateIds';
+import { weekAsProgramme } from './weekAsProgramme';
 import { DEFAULT_TIMERS, type TimerSpec } from '../lib/timer';
 
 /** How an exercise is measured, which decides the inputs shown when logging a set. */
@@ -32,6 +33,11 @@ export interface Space {
    * means bodyweight only.
    */
   equipment?: EquipmentKey[];
+  /**
+   * Not somewhere you train at the moment: its equipment stops counting towards the exercises you
+   * are shown. Optional and not indexed, so it needed no new database version.
+   */
+  off?: boolean;
   order: number;
 }
 
@@ -167,6 +173,12 @@ export interface Routine {
    * database version.
    */
   single?: boolean;
+  /**
+   * The repeating programme it belongs to (`Programme.repeats`). It is on the schedule only while that
+   * programme is in use (`src/lib/schedule.ts`). Without one, or with one since deleted, its days
+   * always count. Optional and not indexed.
+   */
+  programmeId?: string;
 }
 
 export interface ProgrammeSlot {
@@ -186,6 +198,12 @@ export interface Programme {
   id: string;
   spaceId: string;
   name: string;
+  /**
+   * The same week over and over: its routines (`Routine.programmeId`) sit on weekdays, and `weeks`,
+   * `slots` and the dates are not used. Without it, the programme changes week by week through its
+   * `slots`. Optional and not indexed.
+   */
+  repeats?: boolean;
   /** ISO date (YYYY-MM-DD) of week 1, day 0. Only used when the programme is dated. */
   startDate: string;
   /**
@@ -436,6 +454,12 @@ export class AppDB extends Dexie {
         await timers.bulkPut(presets.map(privateTimer));
         const exercises = tx.table<Exercise>('exercises');
         await exercises.bulkPut((await exercises.toArray()).filter((e) => e.timerId).map(privateTimerLink));
+      });
+    // The week there was becomes a programme of its own, so Plan can switch between programmes.
+    this.version(5)
+      .stores({})
+      .upgrade(async (tx) => {
+        await weekAsProgramme(tx.table<Routine, string>('routines'), tx.table<Programme, string>('programmes'));
       });
     // A brand-new database skips upgrades, so it gets the starter timers here.
     this.on('populate', (tx) => {

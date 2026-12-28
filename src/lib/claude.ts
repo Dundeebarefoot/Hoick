@@ -96,7 +96,7 @@ export async function buildLogMarkdown(db: AppDB, sinceIso?: string): Promise<st
   if (!workouts.length) out.push('No sessions logged yet.');
   for (const w of workouts) {
     const lines = await workoutLines(db, w);
-    lines[0] = `${lines[0]} · ${spaces.get(w.spaceId) ?? 'Unknown space'}`;
+    lines[0] = `${lines[0]} · ${spaces.get(w.spaceId) ?? 'Unknown place'}`;
     out.push(...lines, '');
   }
   return out.join('\n');

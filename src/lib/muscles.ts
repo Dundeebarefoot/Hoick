@@ -27,6 +27,18 @@ export type Muscle = (typeof MUSCLES)[number]['key'];
 
 export const MUSCLE_KEYS: readonly Muscle[] = MUSCLES.map((m) => m.key);
 
+/** The same parts in groups, for choosing the area first. A group of one is chosen straight away. In alphabetical order. */
+export const MUSCLE_GROUPS: readonly { label: string; keys: readonly Muscle[] }[] = [
+  { label: 'Arms', keys: ['biceps', 'forearms', 'triceps'] },
+  { label: 'Back', keys: ['lats', 'lowback', 'traps', 'upback'] },
+  { label: 'Cardio', keys: ['cardio'] },
+  { label: 'Chest', keys: ['chest'] },
+  { label: 'Core', keys: ['abs', 'hipflex', 'obliques'] },
+  { label: 'Legs', keys: ['calves', 'glutes', 'hams', 'inner', 'outer', 'quads', 'shins'] },
+  { label: 'Neck', keys: ['neck'] },
+  { label: 'Shoulders', keys: ['shoulders'] },
+];
+
 const LABEL = new Map<string, string>(MUSCLES.map((m) => [m.key, m.label]));
 
 export const muscleLabel = (key: string): string => LABEL.get(key) ?? key;

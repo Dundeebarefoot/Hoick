@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
 import { describe, expect, it } from 'vitest';
+import { MY_WEEK } from './weekAsProgramme';
 import { AppDB } from './schema';
 
 /**
@@ -52,11 +53,12 @@ describe('programmes are never made by the database itself', () => {
     db.close();
   });
 
-  it.each([1, 2] as const)('a version %i database upgraded to the current version gains none', async (version) => {
+  it.each([1, 2] as const)('a version %i database upgraded to the current version gains only its own week, if that', async (version) => {
     const dbName = name();
     await oldDatabase(dbName, version);
     const db = new AppDB(dbName);
-    expect(await db.programmes.count()).toBe(0);
+    // Version 5 puts what was on the week into "My week"; nothing else is made up.
+    expect((await db.programmes.toArray()).filter((p) => p.id !== MY_WEEK)).toEqual([]);
     // The rest of the data came through.
     expect(await db.routines.count()).toBe(1);
     expect(await db.workouts.count()).toBe(1);

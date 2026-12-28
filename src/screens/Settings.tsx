@@ -237,7 +237,7 @@ export default function Settings() {
     const ok = await confirm({
       title: 'Erase everything?',
       // Signed in to sync, a deletion travels like any other change.
-      body: `All spaces, routines, programmes, sessions and notes on ${db.cloud?.currentUser.value.isLoggedIn ? 'all your synced devices' : 'this device'} are deleted. The app’s own backups go too; files in your backup folder stay. Export a backup first if you might want them back.`,
+      body: `All places, routines, programmes, sessions and notes on ${db.cloud?.currentUser.value.isLoggedIn ? 'all your synced devices' : 'this device'} are deleted. The app’s own backups go too; files in your backup folder stay. Export a backup first if you might want them back.`,
       action: 'Erase all data',
       danger: true,
     });
@@ -255,7 +255,7 @@ export default function Settings() {
           {Icon.person}
           <div className="grow">
             <div className="title">Profile</div>
-            <div className="sub">Your kit and body weight</div>
+            <div className="sub">Your places and body weight</div>
           </div>
           {Icon.chevRight}
         </Link>

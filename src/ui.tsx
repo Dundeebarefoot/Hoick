@@ -27,6 +27,7 @@ export function Page({
   title,
   kicker,
   back,
+  backRight,
   actions,
   children,
 }: {
@@ -34,28 +35,28 @@ export function Page({
   /** Small line above a sub-page's title, such as the space a programme belongs to. */
   kicker?: string;
   back?: boolean | string;
+  /** The arrow at the top right, in reach of the thumb: the screens "+" opens. */
+  backRight?: boolean;
   actions?: ReactNode;
   children: ReactNode;
 }) {
   const nav = useNavigate();
   const sub = Boolean(back);
+  const arrow = (
+    <button className="icon-btn" aria-label="Back" onClick={() => (typeof back === 'string' ? nav(back) : nav(-1))}>
+      {Icon.back}
+    </button>
+  );
   return (
     <>
       <header className={`header ${sub ? 'sub-head' : 'tab-head'}`}>
-        {sub && (
-          <button
-            className="icon-btn"
-            aria-label="Back"
-            onClick={() => (typeof back === 'string' ? nav(back) : nav(-1))}
-          >
-            {Icon.back}
-          </button>
-        )}
+        {sub && !backRight && arrow}
         <div className="titles">
           {kicker && <span className="kicker">{kicker}</span>}
           <h1>{title}</h1>
         </div>
         {actions}
+        {sub && backRight && arrow}
       </header>
       <main className="content">{children}</main>
     </>
@@ -302,10 +303,13 @@ const FOCUSABLE =
 export function Sheet({
   title,
   info,
+  full,
   onClose,
   children,
 }: {
   title: string;
+  /** Fills the screen, with a back arrow at the top right in place of the cross: for choosing from a long list. */
+  full?: boolean;
   /** One sentence about what this is, behind an ⓘ beside the title. */
   info?: string;
   onClose: () => void;
@@ -363,7 +367,7 @@ export function Sheet({
     <div className="scrim" onClick={onClose}>
       <div
         ref={panel}
-        className="sheet"
+        className={`sheet${full ? ' full' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={title}
@@ -375,8 +379,8 @@ export function Sheet({
             <h2>{title}</h2>
             {info && <InfoTip label={`What is ${title}?`} text={info} />}
           </div>
-          <button className="icon-btn" aria-label="Close" onClick={onClose}>
-            {Icon.close}
+          <button className="icon-btn" aria-label={full ? 'Back' : 'Close'} onClick={onClose}>
+            {full ? Icon.back : Icon.close}
           </button>
         </div>
         {children}
@@ -612,6 +616,13 @@ const stroke = {
 const bold = { ...stroke, strokeWidth: 2.2 };
 
 export const Icon = {
+  /** A pin on the map: where you train. */
+  place: (
+    <svg viewBox="0 0 24 24" {...stroke}>
+      <path d="M12 21c4.5-4.6 7-8 7-11a7 7 0 1 0-14 0c0 3 2.5 6.4 7 11z" />
+      <circle cx="12" cy="10" r="2.5" />
+    </svg>
+  ),
   backup: (
     <svg viewBox="0 0 24 24" {...stroke}>
       <path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" />

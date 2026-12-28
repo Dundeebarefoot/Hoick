@@ -3,6 +3,7 @@ import { programmeWeek, scheduleWeek, slotKey, type CellState, type WeekCell } f
 import { isoDate, weekDates, weekStart, weekdayIndex } from './dates';
 import { targetLine } from './prescription';
 import type { WeekStart } from './weeks';
+import { offSchedule } from './schedule';
 
 /** One routine's dot on the week strip. Solid when `done`, a ring when not. */
 export interface StripDot {
@@ -28,7 +29,7 @@ export interface StripDay {
  * active programmes' sessions have dots too; those are not on the Week page.
  */
 export function weekStrip(routines: Routine[], workouts: Workout[], monday: string, weeks?: WeekStart[], programmes: Programme[] = []): StripDay[] {
-  const week = scheduleWeek(routines, workouts, monday, weeks);
+  const week = scheduleWeek(routines, workouts, monday, weeks, offSchedule(routines, programmes));
   const strip: StripDay[] = weekDates(monday).map((date, day) => ({
     date,
     day,
@@ -55,8 +56,8 @@ export function weekStrip(routines: Routine[], workouts: Workout[], monday: stri
  * The routines scheduled for one day, each with its state (open, done, in progress, skipped).
  * It is that day's column of the Week page, so a tick here means exactly what a tick there means.
  */
-export function todaysCells(routines: Routine[], workouts: Workout[], today: string, weeks?: WeekStart[]): WeekCell[] {
-  return scheduleWeek(routines, workouts, weekStart(today), weeks)[weekdayIndex(today)] ?? [];
+export function todaysCells(routines: Routine[], workouts: Workout[], today: string, weeks?: WeekStart[], off?: ReadonlySet<string>): WeekCell[] {
+  return scheduleWeek(routines, workouts, weekStart(today), weeks, off)[weekdayIndex(today)] ?? [];
 }
 
 /**

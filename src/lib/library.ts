@@ -139,6 +139,8 @@ export interface Filter {
   kit: KitChoice[];
   muscles: Muscle[];
   groups: Movement[];
+  /** Only what this place (`Space.id`) has the equipment for, instead of all your places. */
+  place?: string;
 }
 
 export const NO_FILTER: Filter = { kit: [], muscles: [], groups: [] };
@@ -146,13 +148,14 @@ export const NO_FILTER: Filter = { kit: [], muscles: [], groups: [] };
 export const isFiltering = (f: Filter): boolean => !!(f.kit.length || f.muscles.length || f.groups.length);
 
 /**
- * Whether an exercise can be done with only the kit picked. Kettlebells alone leaves out what
- * also needs a bench, and leaves out body weight work unless "No kit" is picked too.
+ * Whether an exercise uses something that was picked. Barbell finds the bench press as well as the
+ * deadlift; whether there is a bench to do it on is for the places' own lists to say. Exercises that
+ * need nothing show when "No equipment" is picked.
  */
-export function doableWith(e: Exercise, kit: KitChoice[]): boolean {
+export function usesAny(e: Exercise, kit: KitChoice[]): boolean {
   if (!kit.length) return true;
   const needs = needsOf(e);
-  return needs.length ? needs.every((k) => kit.includes(k)) : kit.includes('none');
+  return needs.length ? needs.some((k) => kit.includes(k)) : kit.includes('none');
 }
 
 /** What was typed, found in the name first, then in its other names, kit and body parts. 0 is no match. */
@@ -180,7 +183,7 @@ export function findExercises(list: Exercise[], q: string, f: Filter = NO_FILTER
   const main: [number, Exercise][] = [];
   const also: [number, Exercise][] = [];
   for (const e of list) {
-    if (!doableWith(e, f.kit)) continue;
+    if (!usesAny(e, f.kit)) continue;
     const group = movementOf(e);
     if (f.groups.length && !f.groups.includes(group)) continue;
     // A stretch does not train a body part, so it only shows when Mobility is asked for.

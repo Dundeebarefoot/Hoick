@@ -220,12 +220,13 @@ function ScanResult({ code, onSave, onClose }: { code: Scanned; onSave: () => vo
 
 /* ── The Passes screen ────────────────────────────────────── */
 
-export default function Passes() {
+/** `scan` opens straight on the scanner (`/scan`, a button for the bottom bar). */
+export default function Passes({ scan = false }: { scan?: boolean }) {
   const { toast } = useFeedback();
   const passes = useLiveQuery(() => db.passes.orderBy('order').toArray(), []);
   const fileRef = useRef<HTMLInputElement>(null);
   const [showing, setShowing] = useState<string>();
-  const [scanning, setScanning] = useState(false);
+  const [scanning, setScanning] = useState(scan);
   const [draft, setDraft] = useState<{ pass: Pass; isNew: boolean }>();
   const [result, setResult] = useState<{ code: Scanned; frame?: string }>();
   // With a single pass there is nothing to choose: open the app, tap once, show it.
@@ -233,9 +234,9 @@ export default function Passes() {
   useEffect(() => {
     if (passes && !auto.current) {
       auto.current = true;
-      if (passes.length === 1) setShowing(passes[0].id);
+      if (passes.length === 1 && !scan) setShowing(passes[0].id);
     }
-  }, [passes]);
+  }, [passes, scan]);
 
   if (!passes) return null;
   const shown = passes.find((p) => p.id === showing);
@@ -267,7 +268,7 @@ export default function Passes() {
   };
 
   return (
-    <Page title="Passes" back="/week">
+    <Page title="Passes" back>
       <div className="grid-2">
         <button className="btn primary big" onClick={() => setScanning(true)}>
           {Icon.scan}
@@ -294,7 +295,7 @@ export default function Passes() {
       ) : (
         <div className="card">
           <p>
-            Scan or add a photo of your gym entry code to show it from Today.
+            Scan or add a photo of your gym entry code to show it here.
           </p>
         </div>
       )}

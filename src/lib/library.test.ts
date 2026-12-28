@@ -84,17 +84,18 @@ describe('your own exercises beside the built-in ones', () => {
 });
 
 describe('finding an exercise', () => {
-  it('fits both kinds of choice: traps, with only kettlebells', () => {
+  it('fits both kinds of choice: traps, with kettlebells', () => {
     const { main, also } = findExercises(BUILT_IN, '', { ...NO_FILTER, kit: ['kettlebell'], muscles: ['traps'] });
     expect(names(main)).toContain('Kettlebell shrug');
     expect(names(also)).toContain('Kettlebell swing');
-    for (const e of [...main, ...also]) expect(e.needs).toEqual(['kettlebell']);
+    for (const e of [...main, ...also]) expect(e.needs).toContain('kettlebell');
   });
 
-  it('leaves out what needs other kit as well, until that is picked too', () => {
+  it('finds everything that uses the equipment picked, whatever else it needs', () => {
     const find = (kit: ('kettlebell' | 'bench' | 'none')[]) => names(findExercises(BUILT_IN, '', { ...NO_FILTER, kit }).main);
-    expect(find(['kettlebell'])).not.toContain('Kettlebell bench press');
-    expect(find(['kettlebell', 'bench'])).toContain('Kettlebell bench press');
+    expect(find(['kettlebell'])).toContain('Kettlebell bench press');
+    expect(find(['kettlebell'])).not.toContain('Bench press');
+    expect(find(['kettlebell', 'bench'])).toContain('Bench press');
     expect(find(['kettlebell'])).not.toContain('Push-up');
     expect(find(['kettlebell', 'none'])).toContain('Push-up');
   });

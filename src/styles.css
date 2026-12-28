@@ -618,55 +618,12 @@ button {
   gap: 8px;
 }
 
-.space-card {
-  display: grid;
-  gap: 14px;
-  min-width: 0;
-  padding: var(--sp-3);
-  min-height: 84px;
-  align-content: space-between;
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  text-align: left;
-}
-
-.space-card:active {
-  background: var(--surface-2);
-}
-
-.space-card .name {
-  font-size: var(--text-small);
-  font-weight: var(--weight-strong);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.space-card .sub {
-  font-size: var(--text-label);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .dot {
   width: 12px;
   height: 12px;
   border-radius: 50%;
   background: var(--tone, var(--accent));
   flex: none;
-}
-
-.space-card.add {
-  place-items: center;
-  align-content: center;
-  border-style: dashed;
-  background: transparent;
-  box-shadow: none;
-  color: var(--muted);
-  font-weight: var(--weight-strong);
 }
 
 /* ── Buttons ─────────────────────────────────────────────────
@@ -3096,12 +3053,6 @@ button {
   min-width: 44px;
 }
 
-/* A space's icon on its card in Plan. */
-.space-card .space-ico .ico {
-  width: 26px;
-  height: 26px;
-}
-
 /* A programme day's activity inside the calendar mark. */
 .daymark.planned .ico,
 .daymark.today .ico {
@@ -3170,80 +3121,6 @@ button {
 
 /* ── Plan: the week that repeats ─────────────────────────── */
 
-.plan-day {
-  display: grid;
-  grid-template-columns: 40px 1fr auto;
-  align-items: center;
-  gap: 8px;
-  min-height: 52px;
-  padding: var(--sp-2) var(--sp-1) var(--sp-2) var(--sp-4);
-  border-bottom: 1px solid var(--line);
-}
-
-.plan-day:last-child {
-  border-bottom: 0;
-}
-
-.plan-dayname {
-  font-size: var(--text-small);
-  font-weight: var(--weight-bold);
-  color: var(--muted);
-}
-
-.plan-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  min-width: 0;
-}
-
-.plan-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 100%;
-  min-height: 34px;
-  padding: var(--sp-1) var(--sp-3) var(--sp-1) var(--sp-2);
-  border: 1px solid var(--line);
-  border-radius: var(--r-pill);
-  background: var(--surface-2);
-  color: var(--ink);
-  font-size: var(--text-small);
-  font-weight: var(--weight-strong);
-}
-
-.plan-chip .ico {
-  width: 20px;
-  height: 20px;
-  color: var(--tone-text, var(--accent-text));
-}
-
-/* In the space's post-it paper. */
-.plan-chip.paper {
-  border-color: transparent;
-  background: var(--paper);
-  color: var(--paper-ink);
-}
-
-.plan-chip.paper .ico {
-  color: var(--paper-tag);
-}
-
-.plan-chip span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.plan-rest {
-  font-size: var(--text-small);
-  color: var(--muted);
-}
-
-.plan-day .icon-btn {
-  color: var(--muted);
-}
-
 /* ── Plan: the week as a folder with tabs (WeekTabs) ─────────
    The tab in view is the same sheet as the days under it; the others sit
    behind, a shade darker. */
@@ -3305,8 +3182,7 @@ button {
 }
 
 /* The first tab runs straight down into the sheet. */
-.week-folder .jig-week,
-.week-folder .plan-week {
+.week-folder .jig-week {
   border-top-left-radius: 0;
 }
 
@@ -3414,185 +3290,6 @@ button {
 .jig-add .ico {
   width: 18px;
   height: 18px;
-}
-
-/* ── Plan on the phone: routines folded into their spaces ───
-   The spaces are rows of a list card (the .list measurements: 52 px rows,
-   12 × 16 padding, hairlines between); the open one unfolds in place. */
-.fold-list {
-  overflow: hidden;
-  border-radius: var(--r-lg);
-  background: var(--surface);
-  box-shadow: var(--shadow);
-}
-
-.fold + .fold,
-.fold + .fold-new {
-  border-top: 1px solid var(--line);
-}
-
-.fold-head {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  width: 100%;
-  min-height: var(--row-min);
-  padding: var(--sp-3) var(--sp-4);
-  border: 0;
-  background: none;
-  color: var(--ink);
-  text-align: left;
-}
-
-.fold-head:active {
-  background: var(--surface-2);
-}
-
-.fold-ico {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  flex: none;
-  border-radius: var(--r-md);
-  background: color-mix(in srgb, var(--tone, var(--accent)) 13%, var(--surface));
-  color: var(--tone, var(--accent));
-}
-
-/* "No space" and New space: grey, not a space colour. */
-.fold-ico.plain {
-  background: var(--surface-2);
-  color: color-mix(in srgb, var(--muted) 45%, var(--ink));
-}
-
-.fold-ico .ico {
-  width: 20px;
-  height: 20px;
-}
-
-.fold-name {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--text-body);
-  font-weight: var(--weight-strong);
-  overflow-wrap: anywhere;
-}
-
-.fold-count {
-  font-size: var(--text-small);
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.fold-chev {
-  display: grid;
-  color: var(--faint);
-  transition: transform 0.15s ease;
-}
-
-.fold.open .fold-chev {
-  transform: rotate(90deg);
-}
-
-.fold-chev .ico {
-  width: 20px;
-  height: 20px;
-}
-
-.fold-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--sp-2);
-  padding: 0 var(--sp-3) var(--sp-3);
-}
-
-/* A routine inside an open space: its name and its days. */
-.fold-item {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  min-height: 48px;
-  padding: var(--sp-2) var(--sp-4);
-  border-radius: var(--r-md);
-  background: var(--bg);
-  color: var(--ink);
-}
-
-.fold-item:active {
-  background: var(--surface-2);
-}
-
-.fi-name {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--text-body);
-  font-weight: var(--weight-regular);
-  overflow-wrap: anywhere;
-}
-
-.fi-meta {
-  flex: none;
-  font-size: var(--text-small);
-  font-weight: var(--weight-strong);
-  color: var(--muted);
-}
-
-.fi-meta.ok {
-  color: var(--ok-ink);
-}
-
-/* Programmes, in their own list card under their own label. */
-.prog-list > a {
-  color: var(--ink);
-}
-
-.prog-list > a > .ico {
-  color: var(--faint);
-}
-
-/* The dashed "+" (a new routine already in this space) and the way into the space itself. */
-.fold-tail {
-  display: flex;
-  gap: var(--sp-2);
-}
-
-.fold-add {
-  display: grid;
-  place-items: center;
-  flex: 1;
-  height: var(--tap);
-  padding: 0;
-  border: 1.5px dashed var(--edge);
-  border-radius: var(--r-md);
-  background: none;
-  color: var(--muted);
-}
-
-.fold-space {
-  display: grid;
-  place-items: center;
-  width: var(--tap);
-  height: var(--tap);
-  flex: none;
-  border-radius: var(--r-md);
-  background: var(--bg);
-  color: var(--muted);
-}
-
-.fold-add:active,
-.fold-space:active {
-  background: var(--surface-2);
-}
-
-.fold-add .ico,
-.fold-space .ico {
-  width: 18px;
-  height: 18px;
-}
-
-.fold-new .fold-name {
-  font-weight: var(--weight-regular);
-  color: var(--muted);
 }
 
 /* ── Edit routine ───────────────────────────────────────────
@@ -4471,17 +4168,6 @@ button {
   font-size: var(--text-label);
   font-weight: var(--weight-strong);
   color: var(--muted);
-}
-
-/* Choosing a routine, spaces first: the way back, and the way on to the space's own page. */
-.btn.back-to {
-  justify-self: start;
-  align-self: flex-start;
-}
-
-.btn.back-to svg {
-  width: 18px;
-  height: 18px;
 }
 
 .row.quiet-row {
@@ -5632,8 +5318,8 @@ a.today-rest {
 }
 
 /* ── Exercise filters ─────────────────────────────────────────
-   Two buttons side by side, Body part and Kit; the chips of the open one
-   take the full width underneath. A button in use is ink and can be cleared. */
+   Two buttons side by side, Body part and Equipment; the groups of the open
+   one take the full width underneath. A button in use is ink and can be cleared. */
 .filters {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -5716,4 +5402,301 @@ a.today-rest {
   width: 22px;
   height: 22px;
   accent-color: var(--accent);
+}
+
+/* ── Grouped choices (src/screens/GroupedChoices.tsx) ─────────
+   A row per group, its chips inside when open; a group of one is a row with
+   a tick. In the exercise filters, a place's equipment and the bottom bar. */
+button.choice-row,
+.choice-group > button.choice-row {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+  text-align: left;
+}
+
+button.choice-row:disabled {
+  opacity: 0.45;
+}
+
+.choice-picked {
+  overflow: hidden;
+  font-size: var(--text-small);
+  color: var(--muted);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.choice-body {
+  display: grid;
+  justify-items: start;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-4) var(--sp-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.choice-group > button.choice-row[aria-expanded='true'] {
+  border-bottom-color: transparent;
+}
+
+.choice-tick {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border: 1.5px solid var(--edge);
+  border-radius: 50%;
+}
+
+.choice-tick.on {
+  border-color: transparent;
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.choice-tick .ico {
+  width: 14px;
+  height: 14px;
+}
+
+.filter-places {
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.filter-done {
+  width: calc(100% - 2 * var(--sp-4));
+  margin: var(--sp-3) var(--sp-4);
+}
+
+/* ── Choosing full screen ──────────────────────────────────── */
+.sheet.full {
+  align-content: start;
+  height: 100dvh;
+  max-height: none;
+  padding-top: calc(env(safe-area-inset-top) + var(--sp-3));
+  border-radius: 0;
+}
+
+/* The two cards behind Today's "+". */
+.add-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-3);
+  min-height: 168px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  font-size: var(--text-heading);
+  font-weight: var(--weight-strong);
+}
+
+.add-card:active {
+  background: var(--surface-2);
+}
+
+.add-card .ico {
+  width: 44px;
+  height: 44px;
+}
+
+/* ── Plan: a card for each programme ─────────────────────────
+   In use, the round button is filled with a tick and today is ringed;
+   otherwise the button is an empty ring. */
+.prog-card {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding-right: var(--sp-4);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.prog-card:not(.on) {
+  background: color-mix(in srgb, var(--surface) 55%, var(--bg));
+}
+
+.pc-open {
+  display: grid;
+  gap: var(--sp-1);
+  flex: 1;
+  min-width: 0;
+  padding: var(--sp-4);
+  color: var(--ink);
+}
+
+.pc-name {
+  font-size: var(--text-heading);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+
+.pc-line {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--text-small);
+  color: var(--muted);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.pc-days {
+  display: flex;
+  gap: 6px;
+  margin-top: var(--sp-2);
+}
+
+.pc-days span {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  font-size: var(--text-label);
+  font-weight: var(--weight-strong);
+  color: var(--faint);
+}
+
+.pc-days .has {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.prog-card.on .pc-days .has {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.pc-days .now {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--ink);
+}
+
+.pc-use {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  flex: none;
+  border: 1.5px solid var(--edge);
+  border-radius: 50%;
+  background: none;
+  color: var(--ink);
+}
+
+.prog-card.on .pc-use {
+  border-color: transparent;
+  background: var(--ok);
+  color: var(--on-ok);
+}
+
+.prog-new {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-height: 56px;
+  border: 1.5px dashed var(--edge);
+  border-radius: var(--r-lg);
+  color: var(--ink);
+  font-weight: var(--weight-strong);
+}
+
+.prog-new:active {
+  background: var(--surface-2);
+}
+
+.in-use .ico {
+  width: 18px;
+  height: 18px;
+  color: var(--ok);
+}
+
+/* ── Places ────────────────────────────────────────────────── */
+.place-open {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+}
+
+.place-open .grow {
+  display: grid;
+  min-width: 0;
+}
+
+.place-open .title {
+  font-weight: var(--weight-strong);
+}
+
+.place-row.off .place-open {
+  opacity: 0.5;
+}
+
+.switch {
+  position: relative;
+  width: 50px;
+  height: 30px;
+  flex: none;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--edge);
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--surface);
+  transition: transform 0.15s ease;
+}
+
+.switch[aria-checked='true'] {
+  background: var(--ok);
+}
+
+.switch[aria-checked='true']::after {
+  transform: translateX(20px);
+}
+
+.place-add {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+
+.place-add button {
+  display: grid;
+  place-items: center;
+  gap: var(--sp-1);
+  min-height: 84px;
+  padding: var(--sp-3) var(--sp-2);
+  border: 1.5px dashed var(--edge);
+  border-radius: var(--r-lg);
+  background: none;
+  color: var(--ink);
+  font-size: var(--text-small);
+  font-weight: var(--weight-strong);
+}
+
+.place-add button:active {
+  background: var(--surface-2);
 }

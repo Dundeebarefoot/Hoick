@@ -5,6 +5,7 @@ import { guessActivity, guessSpaceIcon } from '../lib/activities';
 import { privateSetting, privateTimer, privateTimerLink } from './privateIds';
 import { sidesOf } from '../lib/logging';
 import { savesAs } from '../lib/method';
+import { weekAsProgramme } from './weekAsProgramme';
 import { cleanUrl } from '../lib/videos';
 
 // Written inside every backup file. Still the app's old name, so that backups
@@ -28,7 +29,7 @@ export async function exportBackup(db: AppDB): Promise<Backup> {
 
 /** What each section is called on screen. */
 export const SECTION_NAMES: Record<TableName, string> = {
-  spaces: 'spaces',
+  spaces: 'places',
   exercises: 'exercises',
   routines: 'routines',
   programmes: 'programmes',
@@ -312,6 +313,8 @@ async function applyPlan(db: AppDB, plan: RestorePlan): Promise<void> {
       .modify((r: Routine) => {
         r.activity = guessActivity(r.name, spaceName.get(r.spaceId));
       });
+    // …nor a programme for the weekly plan.
+    await weekAsProgramme(db.routines, db.programmes);
   });
 }
 

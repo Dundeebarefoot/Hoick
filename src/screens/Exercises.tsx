@@ -27,7 +27,7 @@ import { LineChart } from '../charts';
 import { Chips, Field, FoldCard, Icon, IconPicker, MultiChips, Page, SectionTitle, Sheet, useFeedback } from '../ui';
 import { guessExercisePicture, pictureOf } from '../lib/activities';
 import { EXERCISE_PICTURE_OPTIONS } from '../icons';
-import { EQUIPMENT, equipmentLabel, kitList, missingFrom, needsOf } from '../lib/equipment';
+import { ASSUMED_KIT, EQUIPMENT, equipmentLabel, kitList, kitOf, missingFrom, needsOf } from '../lib/equipment';
 
 const nonEmpty = <T,>(list: T[]): T[] | undefined => (list.length ? list : undefined);
 
@@ -60,12 +60,10 @@ export function ExerciseList() {
   const [filter, setFilter] = useFilter('exercises');
   const [open, setOpen] = useState(recallOpen);
   const needle = q.trim();
-  // Only what your kit can do. Kit picked in the filter is what you have to hand, so it is used instead.
-  const held = !!mine && !filter.kit.length;
-  const exercises = useMemo(
-    () => (mine && held && !showAll ? everything.filter((e) => !missingFrom(e, mine).length) : everything),
-    [everything, mine, held, showAll],
-  );
+  const places = useLiveQuery(() => db.spaces.orderBy('order').toArray(), []);
+  // Only what you have the equipment for: at the place picked in the filter, else across your places.
+  const have = useMemo(() => kitOf(places?.find((p) => p.id === filter.place)) ?? mine ?? ASSUMED_KIT, [places, filter.place, mine]);
+  const exercises = useMemo(() => (showAll ? everything : everything.filter((e) => !missingFrom(e, have).length)), [everything, have, showAll]);
   const found = useMemo(() => findExercises(exercises, needle, filter), [exercises, needle, filter]);
   const heldBack = useMemo(() => {
     if (exercises === everything) return 0;
@@ -122,11 +120,10 @@ export function ExerciseList() {
         </button>
       }
     >
-      <input className="input" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} />
-      <ExerciseFilter value={filter} onChange={setFilter} kit={showAll ? undefined : (mine ?? undefined)} />
-      {held && <KitLine showAll={showAll} heldBack={heldBack} onToggle={toggleAll} />}
+      <input className="input" placeholder="Search" aria-label="Search exercises" value={q} onChange={(e) => setQ(e.target.value)} />
+      <ExerciseFilter value={filter} onChange={setFilter} kit={showAll ? undefined : have} places={places} count={found.main.length + found.also.length} />
       {needle || isFiltering(filter) ? (
-        <ExerciseRows key={JSON.stringify([needle, filter])} main={found.main} also={found.also} row={row} empty={heldBack ? 'No matches with your kit.' : undefined} />
+        <ExerciseRows key={JSON.stringify([needle, filter])} main={found.main} also={found.also} row={row} empty={heldBack ? 'Nothing with the equipment you have.' : undefined} />
       ) : (
         sections.map(({ c, list }) => {
           const isOpen = open.includes(c);
@@ -144,6 +141,7 @@ export function ExerciseList() {
           );
         })
       )}
+      <KitLine showAll={showAll} heldBack={heldBack} onToggle={toggleAll} />
     </Page>
   );
 }

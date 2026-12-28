@@ -147,12 +147,12 @@ describe('a single exercise', () => {
   });
 
   it('from Plan: a routine on that day that ticks the day’s card, and no twin', async () => {
-    const rid = await newSingleRoutine(press, 's1', [2]);
+    const rid = await newSingleRoutine(press, { spaceId: 's1', days: [2] });
     const single = (await db.routines.get(rid))!;
     expect(single).toMatchObject({ name: 'Overhead press', single: true, days: [2] });
     expect(single.items).toMatchObject([{ exerciseId: 'e1', sets: 3 }]);
     // Adding it to Friday too adds the day to the same one.
-    expect(await newSingleRoutine(press, 's1', [4])).toBe(rid);
+    expect(await newSingleRoutine(press, { spaceId: 's1', days: [4] })).toBe(rid);
     expect((await db.routines.get(rid))?.days).toEqual([2, 4]);
     expect(await db.routines.count()).toBe(1);
 
@@ -165,13 +165,13 @@ describe('a single exercise', () => {
   });
 
   it('is deleted when taken off its last day; a full routine is not', async () => {
-    const rid = await newSingleRoutine(press, 's1', [0, 2]);
+    const rid = await newSingleRoutine(press, { spaceId: 's1', days: [0, 2] });
     await takeOffDay((await db.routines.get(rid))!, 0);
     expect((await db.routines.get(rid))?.days).toEqual([2]);
     await takeOffDay((await db.routines.get(rid))!, 2);
     expect(await db.routines.get(rid)).toBeUndefined();
 
-    const again = await newSingleRoutine(press, 's1', [1]);
+    const again = await newSingleRoutine(press, { spaceId: 's1', days: [1] });
     await makeFullRoutine(again);
     expect((await db.routines.get(again))?.single).toBeUndefined();
     await takeOffDay((await db.routines.get(again))!, 1);

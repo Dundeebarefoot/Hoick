@@ -7,6 +7,7 @@ import { addDays, parseIso, weekRangeLabel, weekStart, weekdayIndex } from '../l
 import { activityLabel, activityOf } from '../lib/activities';
 import { getWeeks } from '../actions';
 import { weekTitle } from '../lib/weeks';
+import { offSchedule } from '../lib/schedule';
 import { useToday } from '../useToday';
 import { ActivityIcon } from '../icons';
 import { Icon } from '../ui';
@@ -44,22 +45,23 @@ export default function Week() {
   const [offset, setOffset] = useState(0);
 
   const data = useLiveQuery(async () => {
-    const [spaces, routines, workouts, weeks] = await Promise.all([
+    const [spaces, routines, workouts, programmes, weeks] = await Promise.all([
       db.spaces.orderBy('order').toArray(),
       db.routines.toArray(),
       db.workouts.toArray(),
+      db.programmes.toArray(),
       getWeeks(),
     ]);
-    return { spaces, routines, workouts, weeks };
+    return { spaces, routines, workouts, weeks, off: offSchedule(routines, programmes) };
   }, []);
 
   if (!data) return null;
-  const { spaces, routines, workouts, weeks } = data;
+  const { spaces, routines, workouts, weeks, off } = data;
   const spaceById = new Map(spaces.map((s) => [s.id, s]));
   const monday = addDays(weekStart(today), offset * 7);
-  const week = scheduleWeek(routines, workouts, monday, weeks);
+  const week = scheduleWeek(routines, workouts, monday, weeks, off);
   const todayIndex = offset === 0 ? weekdayIndex(today) : -1;
-  const anything = routines.some((r) => r.days?.length || (weeks && r.daysB?.length));
+  const anything = routines.some((r) => !off.has(r.id) && (r.days?.length || (weeks && r.daysB?.length)));
 
   const range = weekRangeLabel(monday);
   return (

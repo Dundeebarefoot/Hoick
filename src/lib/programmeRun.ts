@@ -84,6 +84,18 @@ export interface ProgrammeResults {
   lifts: LiftResult[];
 }
 
+/**
+ * The sessions that count for a programme. A repeating one owns no slots, so its sessions are those of its
+ * routines, given a week number counted from the first; the others already carry theirs.
+ */
+export function sessionsOf(p: Programme, workouts: Workout[], routines: Pick<Routine, 'id' | 'programmeId'>[]): Workout[] {
+  if (!p.repeats) return workouts.filter((w) => w.programmeId === p.id);
+  const own = new Set(routines.filter((r) => r.programmeId === p.id).map((r) => r.id));
+  const mine = workouts.filter((w) => w.routineId && own.has(w.routineId) && !w.programmeId);
+  const first = weekStart(mine.reduce((min, w) => (w.date < min ? w.date : min), mine[0]?.date ?? isoDate()));
+  return mine.map((w) => ({ ...w, programmeId: p.id, slotKey: `${Math.floor(daysBetween(first, w.date) / 7) + 1}-${weekdayIndex(w.date)}` }));
+}
+
 /** What a lift is compared by: its estimated one-rep max, or the reps, time or distance in all. */
 function metricFor(e: Exercise, sets: SetEntry[]): Metric {
   if (e.measure === 'time') return 'time';

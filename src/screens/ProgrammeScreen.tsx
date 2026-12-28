@@ -5,13 +5,16 @@ import { db, type Programme, type ProgrammeSlot, type Routine } from '../db/sche
 import { closedSlots, currentWeek, isDated, nextSlot, programmeProgress, slotDate, slotKey } from '../db/queries';
 import { addDays, dayName, daysBetween, isoDate, niceDate, parseIso } from '../lib/dates';
 import { getWeeks, startWorkout } from '../actions';
+import { offSchedule, routineGroups } from '../lib/schedule';
 import { DELOAD_LOADS, isDeload } from '../lib/deload';
-import { activateProgramme, pauseProgramme, programmeAgain, slotsFromWeek } from '../lib/programmeRun';
+import { useSwitchProgramme } from '../useSwitchProgramme';
+import { pauseProgramme, programmeAgain, slotsFromWeek } from '../lib/programmeRun';
 import { applyWeekSchedule, copyWeek, moveProgrammeDay, programmeCopy, repeatWeeks, weekSchedule, type Day } from '../lib/planning';
 import { repeatLabel } from '../lib/dates';
 import { Chips, Field, Icon, IconPicker, InfoTip, Page, Sheet, parseNumber, useBusy, useFeedback } from '../ui';
 import { activityOf, knownActivity } from '../lib/activities';
 import { ACTIVITY_OPTIONS, ActivityIcon } from '../icons';
+import { RepeatingProgramme } from './RepeatingProgramme';
 import { displayColour } from '../lib/colours';
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -207,6 +210,7 @@ function ProgrammeView({ id }: { id: string }) {
   const { confirm, toast } = useFeedback();
   // One session per tap on Start, however fast the taps.
   const { busy, run } = useBusy();
+  const toggle = useSwitchProgramme();
   const [editMode, setEditMode] = useState(false);
   const [copying, setCopying] = useState(false);
   const [editing, setEditing] = useState<Day>();
@@ -216,12 +220,15 @@ function ProgrammeView({ id }: { id: string }) {
   const data = useLiveQuery(async () => {
     const programme = await db.programmes.get(id);
     if (!programme) return { programme: null };
-    const [space, routines, workouts] = await Promise.all([
+    const [space, all, workouts, programmes] = await Promise.all([
       db.spaces.get(programme.spaceId),
-      db.routines.where('spaceId').equals(programme.spaceId).sortBy('order'),
+      db.routines.toArray(),
       db.workouts.where('programmeId').equals(id).toArray(),
+      db.programmes.toArray(),
     ]);
-    return { programme, space, routines, workouts };
+    const routines = routineGroups(programmes, all).flatMap((g) => g.routines).filter((r, i, list) => list.indexOf(r) === i);
+    const off = offSchedule(all, programmes);
+    return { programme, space, routines, workouts, onWeek: all.filter((r) => !off.has(r.id)) };
   }, [id]);
 
   if (!data) return null;
@@ -232,32 +239,21 @@ function ProgrammeView({ id }: { id: string }) {
       </Page>
     );
   }
-  const { programme: p, space, routines = [], workouts = [] } = data;
+  const { programme: p, space, routines = [], workouts = [], onWeek = [] } = data;
   const closed = closedSlots(p, workouts);
   const progress = programmeProgress(p, workouts);
   const patch = (changes: Partial<Programme>) => db.programmes.update(id, changes);
   const find = (d: Day) => p.slots.find((s) => s.week === d.week && s.day === d.day);
 
   /** Start or pick up: any other programme in use is paused, unless you keep both. */
-  const activate = run(async () => {
-    const others = (await db.programmes.toArray()).filter((o) => o.active && o.id !== id);
-    const choice = others.length
-      ? await confirm({
-          title: `Switch to ${p.name}?`,
-          body: `${others.map((o) => o.name).join(' and ')} will be paused, with its place and results kept.`,
-          action: 'Switch',
-          second: 'Use both',
-        })
-      : 'first';
-    if (choice) await activateProgramme(id, choice === 'first');
-  });
+  const activate = run(async () => toggle(p));
   const again = run(async () => {
     const names = (await db.programmes.toArray()).map((o) => o.name);
     const next = programmeAgain(p, names, today);
     await db.programmes.add(next);
     nav(`/programme/${next.id}`);
   });
-  const fill = async () => patch({ slots: slotsFromWeek(p, routines, await getWeeks()) });
+  const fill = async () => patch({ slots: slotsFromWeek(p, onWeek, await getWeeks()) });
   const toggleDeload = (week: number) => {
     const weeks = p.deloadWeeks ?? [];
     return patch({ deloadWeeks: weeks.includes(week) ? weeks.filter((w) => w !== week) : [...weeks, week].sort((a, b) => a - b) });
@@ -466,7 +462,7 @@ function ProgrammeView({ id }: { id: string }) {
           </div>
         )}
 
-        {!p.slots.length && routines.some((r) => r.days?.length || r.daysB?.length) && (
+        {!p.slots.length && onWeek.some((r) => r.days?.length || r.daysB?.length) && (
           <button className="btn primary block" onClick={() => void fill()}>
             Fill all {p.weeks} weeks from my weekly plan
           </button>
@@ -649,5 +645,7 @@ function ProgrammeView({ id }: { id: string }) {
 
 export default function ProgrammeScreen() {
   const { id = '' } = useParams();
-  return <ProgrammeView key={id} id={id} />;
+  const programme = useLiveQuery(async () => (await db.programmes.get(id)) ?? null, [id]);
+  if (programme === undefined) return null;
+  return programme?.repeats && programme.id === id ? <RepeatingProgramme key={id} programme={programme} /> : <ProgrammeView key={id} id={id} />;
 }

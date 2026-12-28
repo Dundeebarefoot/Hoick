@@ -81,7 +81,7 @@ describe('what a restore replaces', () => {
     const plan = restorePlan(file({ workouts: [workout('w9')], tracks: [route('t9', 'w9')] }), 'replace', { workouts: [], sets: [] });
     expect(plan.replace).toEqual(['workouts', 'sets', 'tracks']);
     expect(describePlan(plan)).toBe(
-      'Replaces: sessions (1), sets (0), routes (1).\nKeeps: spaces, exercises, routines, programmes, notes, settings, timers, passes.',
+      'Replaces: sessions (1), sets (0), routes (1).\nKeeps: places, exercises, routines, programmes, notes, settings, timers, passes.',
     );
     // A section empty both here and in the file is left out.
     expect(describePlan(plan, { workouts: 4, sets: 0, tracks: 0 }).split('\n')[0]).toBe('Replaces: sessions (1), routes (1).');
@@ -111,7 +111,7 @@ describe('refusing a damaged file', () => {
       "The backup's routes are damaged.",
     );
     expect(() => validateBackup(file({ settings: [{ value: 1 }] as never }))).toThrow("The backup's settings are damaged.");
-    expect(() => validateBackup(file({ spaces: ['Home'] as never }))).toThrow("The backup's spaces are damaged.");
+    expect(() => validateBackup(file({ spaces: ['Home'] as never }))).toThrow("The backup's places are damaged.");
   });
 
   it('refuses sessions, routines and programmes whose lists are missing or broken', () => {

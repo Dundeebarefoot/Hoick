@@ -10,10 +10,14 @@ import { Icon, Page } from '../ui';
  */
 const PLACES = [
   { to: '/plan', label: 'Plan', icon: Icon.plan },
+  { to: '/places', label: 'Places', icon: Icon.place },
   { to: '/review', label: 'Review', icon: Icon.chart },
   { to: '/library', label: 'Library', icon: Icon.library },
+  { to: '/pass', label: 'Gym pass', icon: Icon.pass },
+  { to: '/track/new', label: 'Track a run, walk or ride', icon: Icon.route },
   { to: '/profile', label: 'Profile', icon: Icon.person },
   { to: '/settings', label: 'Settings', icon: Icon.settings },
+  { to: '/bar', label: 'Bottom bar', icon: Icon.plus },
 ];
 
 export default function More() {

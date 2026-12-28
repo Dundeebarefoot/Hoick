@@ -1,140 +1,32 @@
-import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, type Exercise, type Routine, type RoutineItem, type Space } from '../db/schema';
+import { db, type RoutineItem, type Space } from '../db/schema';
 import { programmeDue, type WeekCell } from '../db/queries';
 import { isDeload, lightItem } from '../lib/deload';
 import { dayMonth, parseIso, weekRangeLabel, weekStart, weekdayIndex, weekdayLong } from '../lib/dates';
 import { activityLabel, activityOf, knownActivity, type ActivityKey as Activity } from '../lib/activities';
 import { cardLine, nextUpIndex, oneOffs, sessionPath, todaysCells, weekStrip, type StripDay } from '../lib/today';
 import { weekTitle } from '../lib/weeks';
-import { routinesBySpace } from '../lib/routinesBySpace';
-import { getMyKit, getWeeks, startWorkout } from '../actions';
+import { offSchedule } from '../lib/schedule';
+import { getWeeks, startWorkout } from '../actions';
 import { useToday } from '../useToday';
 import { InstallRow, installIcon } from '../install';
 import { BackupNudge, BackupStep } from './AutoBackup';
 import { useTrack } from '../trackContext';
 import { ActivityIcon } from '../icons';
-import { Icon, Sheet, useBusy } from '../ui';
+import { Icon, useBusy } from '../ui';
 import { displayColour } from '../lib/colours';
 import { paperStyle, tiltFor } from '../lib/paper';
-import { ExercisePicker } from './RoutineEdit';
-import { RoutinesBySpace } from './RoutinesBySpace';
 import { useSessionLength } from '../useSessionLength';
 import { useWide } from '../useWide';
 
 const STATE_WORD: Record<WeekCell['state'], string> = { open: '', done: ', done', skipped: ', skipped', resume: ', in progress' };
 
 /**
- * The "+" sheet: everything off the schedule. A single exercise, or any routine (its space first), run once; neither
- * touches the routine or the weekly schedule (that is Plan's job),
- * `single` opens straight at choosing an exercise, as the first steps do. And a routine on today's schedule counts for today's card (`startWorkout`). Then the gym pass
- * and tracking a route. A space's own page is at the end of its routines.
- */
-function OneOffSheet({ spaces, routines, single = false, onClose }: { spaces: Space[]; routines: Routine[]; single?: boolean; onClose: () => void }) {
-  const nav = useNavigate();
-  const lengthOf = useSessionLength();
-  const [picking, setPicking] = useState(single);
-  // The space whose routines are showing, once one is tapped.
-  const [openId, setOpenId] = useState<string>();
-  const groups = routinesBySpace(spaces, routines);
-  const open = groups.find((g) => g.space.id === openId);
-
-  // One session per tap, however fast the taps: later ones are ignored while the first saves.
-  const { busy, run } = useBusy();
-  const go = run(async (start: () => Promise<string>) => {
-    const workoutId = await start();
-    onClose();
-    nav(`/workout/${workoutId}`);
-  });
-  // A single exercise goes straight to its inputs, skipping the one-item list. Back comes here.
-  const goSingle = run(async (exercise: Exercise) => {
-    const workoutId = await startWorkout({ exercise });
-    const item = (await db.workouts.get(workoutId))?.items[0];
-    onClose();
-    nav(item ? `/workout/${workoutId}/exercise/${item.id}` : `/workout/${workoutId}`);
-  });
-
-  // Choosing the exercise takes the sheet's place; closing it comes back to this sheet.
-  if (picking) return <ExercisePicker title="Single exercise" onClose={() => (single ? onClose() : setPicking(false))} onPick={(e) => void goSingle(e)} />;
-
-  const choose = (
-    <RoutinesBySpace
-      groups={groups}
-      openId={openId}
-      onOpen={setOpenId}
-      disabled={busy}
-      sub={(r) => lengthOf(r.items, r.id, r) ?? ''}
-      onPick={(r) => {
-        const space = groups.find((g) => g.space.id === r.spaceId)?.space;
-        void go(() => startWorkout({ spaceId: r.spaceId, routine: r, activity: activityOf(undefined, r, { space: space?.name }) }));
-      }}
-      foot={({ space }) => (
-        <Link to={`/space/${space.id}`} className="row quiet-row">
-          <div className="grow">Open this space</div>
-          {Icon.chevRight}
-        </Link>
-      )}
-    />
-  );
-
-  // A space's routines take the sheet's place, with a way back.
-  if (open)
-    return (
-      <Sheet title={open.space.name} onClose={onClose}>
-        {choose}
-      </Sheet>
-    );
-
-  return (
-    <Sheet title="Something else" onClose={onClose}>
-      <p className="sub">Just for today; your plan is unchanged.</p>
-      {/* A single exercise goes in the first space, or a new "Home" on a fresh install (startWorkout).
-          "Quick session" (an empty session by name) was here until 2 December 2026. */}
-      <div className="card flush">
-        <button className="row" disabled={busy} onClick={() => setPicking(true)}>
-          {Icon.plus}
-          <div className="grow">
-            <div className="title">Single exercise</div>
-          </div>
-          {Icon.chevRight}
-        </button>
-      </div>
-      {groups.length > 0 && (
-        <>
-          <div className="group-label">Or a routine</div>
-          {choose}
-        </>
-      )}
-
-      {/* Off the schedule altogether (moved here from the Week page, so there is one "+"). */}
-      <div className="group-label">More</div>
-      <div className="card flush">
-        <Link to="/pass" className="row">
-          {Icon.pass}
-          <div className="grow">
-            <div className="title">Gym pass</div>
-          </div>
-          {Icon.chevRight}
-        </Link>
-        <Link to="/track/new" className="row">
-          {Icon.route}
-          <div className="grow">
-            <div className="title">Track a run, walk or ride</div>
-          </div>
-          {Icon.chevRight}
-        </Link>
-      </div>
-    </Sheet>
-  );
-}
-
-
-/**
  * A fresh install: the few things worth doing first, in the order they help. Each is optional, and
  * the whole list goes once there is a routine or a session.
  */
-function FirstSteps({ hasKit, onSingle }: { hasKit: boolean; onSingle: () => void }) {
+function FirstSteps({ hasPlaces }: { hasPlaces: boolean }) {
   return (
     <>
       <div className="card flush">
@@ -151,29 +43,29 @@ function FirstSteps({ hasKit, onSingle }: { hasKit: boolean; onSingle: () => voi
           )}
         </InstallRow>
         <BackupStep />
-        <Link to="/profile" className="row">
-          {Icon.exercises}
+        <Link to="/places" className="row">
+          {Icon.place}
           <div className="grow">
-            <div className="title">Tick the kit you have</div>
-            <div className="sub">Hides exercises you can’t do</div>
+            <div className="title">Where do you train?</div>
+            <div className="sub">So you only see exercises you can do</div>
           </div>
-          {hasKit ? Icon.check : Icon.chevRight}
+          {hasPlaces ? Icon.check : Icon.chevRight}
         </Link>
-        <Link to="/classics" className="row">
+        <Link to="/programme/new" className="row">
           {Icon.plan}
           <div className="grow">
-            <div className="title">Choose a routine</div>
-            <div className="sub">Yours to change</div>
+            <div className="title">Choose a programme</div>
+            <div className="sub">Or make your own</div>
           </div>
           {Icon.chevRight}
         </Link>
-        <button type="button" className="row" onClick={onSingle}>
+        <Link to="/add/exercise" className="row">
           {Icon.plus}
           <div className="grow">
             <div className="title">Or log one exercise</div>
           </div>
           {Icon.chevRight}
-        </button>
+        </Link>
       </div>
       <Link to="/settings" className="quiet-link">
         Restore a backup
@@ -231,7 +123,6 @@ export default function Today() {
   // On the phone Settings lives under More; on a wide window it stays here.
   const wide = useWide();
   const { recording } = useTrack();
-  const [adding, setAdding] = useState<'any' | 'single'>();
   const nav = useNavigate();
   const lengthOf = useSessionLength();
   // One session per tap on a one-exercise card, however fast the taps.
@@ -240,12 +131,11 @@ export default function Today() {
 
   const data = useLiveQuery(async () => {
     const [spaces, routines, workouts, weeks] = await Promise.all([db.spaces.orderBy('order').toArray(), db.routines.toArray(), db.workouts.toArray(), getWeeks()]);
-    const [kit, programmes] = await Promise.all([getMyKit(), db.programmes.toArray()]);
-    return { spaces, routines, workouts, weeks, hasKit: kit !== undefined, programmes };
+    return { spaces, routines, workouts, weeks, programmes: await db.programmes.toArray() };
   }, []);
 
   if (!data) return null;
-  const { spaces, routines, workouts, weeks, hasKit, programmes } = data;
+  const { spaces, routines, workouts, weeks, programmes } = data;
   const spaceById = new Map(spaces.map((s) => [s.id, s]));
   const routineById = new Map(routines.map((r) => [r.id, r]));
   // The active programmes' sessions for today that are not started yet. Once started, one is a
@@ -254,16 +144,18 @@ export default function Today() {
     const slot = programmeDue(p, workouts, today);
     return slot ? [{ p, slot, routine: routineById.get(slot.routineId ?? '') }] : [];
   });
+  // The routines of programmes not in use keep their days, but are not on the schedule.
+  const off = offSchedule(routines, programmes);
   // A routine both on the week and due from a programme is one thing to do: the programme's card
   // stands for both, and doing it ticks both.
   const covered = new Set(due.map((d) => d.routine?.id));
-  const cells = todaysCells(routines, workouts, today, weeks).filter((c) => c.state !== 'open' || !covered.has(c.routine.id));
+  const cells = todaysCells(routines, workouts, today, weeks, off).filter((c) => c.state !== 'open' || !covered.has(c.routine.id));
   const extras = oneOffs(routines, workouts, today, weeks);
   const strip = weekStrip(routines, workouts, weekStart(today), weeks, programmes);
   // A fresh install: nothing planned and nothing ever logged.
   const firstRun = !routines.length && !workouts.length;
   // Routines, but none on any day: an empty Today is a step not taken yet, not a day of rest.
-  const noDays = routines.length > 0 && !programmes.length && !routines.some((r) => r.days?.length || r.daysB?.length);
+  const noDays = !programmes.some((p) => p.active && !p.repeats) && !routines.some((r) => !off.has(r.id) && (r.days?.length || r.daysB?.length));
 
   // The next one to do is taped on: the session already going, else the first not started.
   const taped = nextUpIndex([...cells.map((c) => c.state), ...due.map(() => 'open' as const), ...extras.map((w) => (w.status === 'done' ? 'done' : 'resume'))]);
@@ -390,7 +282,7 @@ export default function Today() {
 
           {/* On a fresh install the rest panel offers the first session instead. */}
           {firstRun ? (
-            <FirstSteps hasKit={hasKit} onSingle={() => setAdding('single')} />
+            <FirstSteps hasPlaces={spaces.length > 0} />
           ) : (
             !cells.length &&
             !due.length &&
@@ -398,7 +290,7 @@ export default function Today() {
             (noDays ? (
               <Link to="/plan" className="today-rest first">
                 {Icon.plan}
-                <p>Choose your days</p>
+                <p>Plan your week</p>
               </Link>
             ) : (
               <div className="today-rest">
@@ -409,15 +301,13 @@ export default function Today() {
           )}
 
           {!firstRun && (
-            <button className="today-add" aria-label="Start something else" onClick={() => setAdding('any')}>
+            <Link to="/add" className="today-add" aria-label="Add an exercise or a routine">
               {Icon.plus}
-            </button>
+            </Link>
           )}
         </div>
         <BackupNudge />
       </main>
-
-      {adding && <OneOffSheet spaces={spaces} routines={routines} single={adding === 'single'} onClose={() => setAdding(undefined)} />}
     </>
   );
 }

@@ -4,13 +4,13 @@ import { useNavigate } from 'react-router-dom';
 import { db, SPACE_COLORS, uid, type Exercise, type Programme, type ProgrammeSlot, type Routine, type RoutineItem, type Setting, type Space, type TimerPreset, type Workout } from './db/schema';
 import { lastItemFor, slotKey } from './db/queries';
 import { classicItems } from './lib/classics';
-import { withDay, withoutDay } from './lib/planning';
+import { routineCopy, withDay, withoutDay } from './lib/planning';
 import { deloadFor, lightItem } from './lib/deload';
 import { daysChange, daysIn, daysOn, letterOf, readWeeks, setLetter, WEEKS_KEY, type WeekLetter, type WeekStart } from './lib/weeks';
 import { isoDate, weekStart, weekdayIndex } from './lib/dates';
 import { builtInById, builtInFor, isBuiltIn } from './lib/library';
 import type { Classic } from './data/routines';
-import { MY_KIT_KEY, readMyKit, type EquipmentKey } from './lib/equipment';
+import { kitAcross, MY_KIT_KEY, readMyKit, type EquipmentKey } from './lib/equipment';
 import { activityOf, type ActivityKey } from './lib/activities';
 import { checkArea, CHECK_KEY, type CheckArea } from './lib/check';
 import type { TimerSpec } from './lib/timer';
@@ -21,8 +21,11 @@ export async function getSetting<T>(key: Setting['key']): Promise<T | undefined>
   return (await db.settings.get(key))?.value as T | undefined;
 }
 
-/** The kit you have, from your profile. Undefined until you choose it. */
-export const getMyKit = async (): Promise<EquipmentKey[] | undefined> => readMyKit(await getSetting(MY_KIT_KEY));
+/** The equipment across the places you train at now. Undefined until any has been ticked. */
+export const getMyKit = async (): Promise<EquipmentKey[] | undefined> => {
+  const [places, mine] = await Promise.all([db.spaces.toArray(), getSetting(MY_KIT_KEY)]);
+  return kitAcross(places, readMyKit(mine));
+};
 
 export async function setSetting(key: Setting['key'], value: unknown): Promise<void> {
   await db.settings.put({ key, value });
@@ -84,25 +87,38 @@ export async function ownExercise(e: Exercise): Promise<Exercise> {
 }
 
 /**
- * Put a copy of a classic routine in a space (the first one, or a new "Home", when none is given):
- * one routine for each of its sessions, on no days yet. Yours to change; the classic stays as it was.
+ * Add a preset as a programme of your own, in a place (the first one, or a new "Home", when none is
+ * given): one routine for each of its sessions, on its usual days. It is in use from the start unless
+ * another programme is. One whose weeks alternate brings in Week B. Yours to change; the preset stays as it was.
  */
-export async function addClassic(classic: Classic, spaceId?: string): Promise<{ spaceId: string; routineIds: string[] }> {
-  return db.transaction('rw', db.spaces, db.exercises, db.routines, async () => {
+export async function addPreset(preset: Classic, { name = preset.name, spaceId }: { name?: string; spaceId?: string } = {}): Promise<string> {
+  // Before the copies, which already say their own Week B days.
+  if (preset.sessions.some((s) => s.daysB)) await addWeekB();
+  const both = !!(await getWeeks());
+  return db.transaction('rw', db.spaces, db.exercises, db.routines, db.programmes, async () => {
     const space = spaceId ?? (await ensureSpace());
-    let order = await db.routines.where('spaceId').equals(space).count();
-    const routineIds: string[] = [];
-    for (const session of classic.sessions) {
+    const programmeId = await newProgramme({ name, spaceId: space, notes: preset.how });
+    let order = 0;
+    for (const session of preset.sessions) {
       const items: RoutineItem[] = [];
       for (const item of classicItems(session)) {
         const own = await ownExercise(builtInById(item.exerciseId)!);
         items.push({ ...item, id: uid(), exerciseId: own.id, eachSide: own.unilateral || undefined });
       }
-      const r: Routine = { id: uid(), spaceId: space, name: session.name, activity: classic.activity, logStyle: 'sets', description: classic.how, items, order: order++ };
-      await db.routines.add(r);
-      routineIds.push(r.id);
+      await db.routines.add({
+        id: uid(),
+        spaceId: space,
+        programmeId,
+        name: session.name,
+        activity: preset.activity,
+        logStyle: 'sets',
+        items,
+        order: order++,
+        ...(session.days && { days: session.days }),
+        ...(both && session.days && { daysB: session.daysB ?? session.days }),
+      });
     }
-    return { spaceId: space, routineIds };
+    return programmeId;
   });
 }
 
@@ -187,31 +203,44 @@ export async function startWorkout({ spaceId, routine, programme, slot, title, a
   });
 }
 
-/** A new, empty routine in a space, optionally already on some weekdays (of Week A or B). Gives back its id. */
-export async function newRoutine(spaceId: string, days?: number[], letter: WeekLetter = 'A'): Promise<string> {
+/** Where a new routine goes. A programme's own place is the one to give. */
+interface NewRoutine {
+  spaceId: string;
+  /** The repeating programme it is part of. */
+  programmeId?: string;
+  /** The weekdays it starts on, of Week A or B. */
+  days?: number[];
+  letter?: WeekLetter;
+}
+
+/** A new, empty routine, or a copy of one (`from`) without its days. Gives back its id. */
+export async function newRoutine({ spaceId, programmeId, days, letter = 'A' }: NewRoutine, from?: Routine): Promise<string> {
   const order = await db.routines.where('spaceId').equals(spaceId).count();
-  const r: Routine = { id: uid(), spaceId, name: 'New routine', logStyle: 'sets', items: [], order, ...daysChange(letter, days?.length ? days : undefined) };
+  const base: Routine = from
+    ? { ...routineCopy(from, order, from.name), days: undefined, daysB: undefined }
+    : { id: uid(), spaceId, name: 'New routine', logStyle: 'sets', items: [], order };
+  const r: Routine = { ...base, programmeId, ...daysChange(letter, days?.length ? days : undefined) };
   await db.routines.add(r);
   return r.id;
 }
 
 /**
  * Put a single exercise on some weekdays: a routine with just that exercise, named after it and
- * flagged `single` so the routine lists leave it out. If the space already has a single of that
- * exercise, the days are added to it instead of making a twin. Gives back its id.
+ * flagged `single` so the routine lists leave it out. If the place already has a single of that
+ * exercise in the same programme, the days are added to it instead of making a twin. Gives back its id.
  */
-export async function newSingleRoutine(exercise: Exercise, spaceId: string, days: number[], letter: WeekLetter = 'A'): Promise<string> {
+export async function newSingleRoutine(exercise: Exercise, { spaceId, programmeId, days = [], letter = 'A' }: NewRoutine): Promise<string> {
   const item = await itemFor(exercise);
   return db.transaction('rw', db.routines, async () => {
     const twin = (await db.routines.where('spaceId').equals(spaceId).toArray()).find(
-      (r) => r.single && r.items.length === 1 && r.items[0].exerciseId === exercise.id,
+      (r) => r.single && r.programmeId === programmeId && r.items.length === 1 && r.items[0].exerciseId === exercise.id,
     );
     if (twin) {
       await db.routines.update(twin.id, daysChange(letter, days.reduce<number[] | undefined>((all, d) => withDay(all, d), daysIn(twin, letter))));
       return twin.id;
     }
     const order = await db.routines.where('spaceId').equals(spaceId).count();
-    const r: Routine = { id: uid(), spaceId, name: exercise.name, logStyle: 'sets', items: [item], order, ...daysChange(letter, days.reduce<number[] | undefined>((all, d) => withDay(all, d), undefined)), single: true };
+    const r: Routine = { id: uid(), spaceId, name: exercise.name, logStyle: 'sets', items: [item], order, ...daysChange(letter, days.reduce<number[] | undefined>((all, d) => withDay(all, d), undefined)), single: true, programmeId };
     await db.routines.add(r);
     return r.id;
   });
@@ -277,17 +306,54 @@ export async function makeFullRoutine(id: string): Promise<void> {
   await db.routines.update(id, { single: undefined });
 }
 
+/** "New programme", or "New programme 2" when that is taken. */
+export function freeName(name: string, taken: string[]): string {
+  let free = name;
+  for (let n = 2; taken.includes(free); n++) free = `${name} ${n}`;
+  return free;
+}
+
 /**
- * A new programme in a space, following weeks in order rather than calendar dates. It is in use
- * from the start unless another one is, which it then waits behind. Gives back its id.
+ * A new programme: the same week over and over, or, with `weekByWeek`, 8 weeks planned day by day. It is
+ * in use from the start unless another one is, which it then waits behind. Gives back its id.
  */
-export async function newProgramme(spaceId: string): Promise<string> {
-  const others = await db.programmes.toArray();
-  let name = 'New programme';
-  for (let n = 2; others.some((x) => x.name === name); n++) name = `New programme ${n}`;
-  const p: Programme = { id: uid(), spaceId, name, startDate: isoDate(), weeks: 8, slots: [], active: !others.some((x) => x.active), dated: false };
-  await db.programmes.add(p);
-  return p.id;
+export async function newProgramme({ name, spaceId, weekByWeek, notes }: { name?: string; spaceId?: string; weekByWeek?: boolean; notes?: string } = {}): Promise<string> {
+  return db.transaction('rw', db.programmes, db.spaces, async () => {
+    const others = await db.programmes.toArray();
+    const p: Programme = {
+      id: uid(),
+      spaceId: spaceId ?? (await ensureSpace()),
+      name: freeName(name?.trim() || 'New programme', others.map((x) => x.name)),
+      startDate: isoDate(),
+      weeks: weekByWeek ? 8 : 1,
+      slots: [],
+      active: !others.some((x) => x.active),
+      dated: false,
+      ...(weekByWeek ? {} : { repeats: true }),
+      ...(notes ? { notes } : {}),
+    };
+    await db.programmes.add(p);
+    return p.id;
+  });
+}
+
+/** A copy of a repeating programme with its routines and their days, not in use. Gives back its id. */
+export async function copyProgramme(p: Programme): Promise<string> {
+  return db.transaction('rw', db.programmes, db.routines, async () => {
+    const copy: Programme = { ...p, id: uid(), name: freeName(p.name, (await db.programmes.toArray()).map((x) => x.name)), active: false, pausedOn: undefined };
+    await db.programmes.add(copy);
+    const own = (await db.routines.toArray()).filter((r) => r.programmeId === p.id);
+    await db.routines.bulkAdd(own.map((r) => ({ ...routineCopy(r, r.order, r.name), programmeId: copy.id, ...(r.single ? { single: true } : {}) })));
+    return copy.id;
+  });
+}
+
+/** Delete a programme, and the routines that are only in it. Sessions already logged are kept. */
+export async function deleteProgramme(id: string): Promise<void> {
+  await db.transaction('rw', db.programmes, db.routines, async () => {
+    await db.routines.filter((r) => r.programmeId === id).delete();
+    await db.programmes.delete(id);
+  });
 }
 
 /** Delete a session with its sets and routes. */

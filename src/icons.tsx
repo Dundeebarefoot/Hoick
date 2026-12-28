@@ -144,8 +144,13 @@ export const ActivityIcon: Record<ActivityKey, ReactNode> = {
   ),
   // Tabler: golf
   golf: svg(p('M12 18v-15l7 4l-7 4'), p('M9 17.67c-.62 .36 -1 .82 -1 1.33c0 1.1 1.8 2 4 2s4 -.9 4 -2c0 -.5 -.38 -.97 -1 -1.33')),
-  // Tabler: moon
-  rest: svg(p('M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008')),
+  // Tabler: armchair. Feet up: a moon read as sleep or dark mode.
+  rest: svg(
+    p('M5 11a2 2 0 0 1 2 2v2h10v-2a2 2 0 1 1 4 0v4a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-4a2 2 0 0 1 2 -2'),
+    p('M5 11v-5a3 3 0 0 1 3 -3h8a3 3 0 0 1 3 3v5'),
+    p('M6 19v2'),
+    p('M18 19v2'),
+  ),
   other: svg(p('M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z')),
 };
 

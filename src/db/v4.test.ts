@@ -31,7 +31,7 @@ describe('version 4', () => {
     old.close();
     const db = new AppDB('v4-upgrade');
     await check(db);
-    expect(db.verno).toBe(4);
+    expect(db.verno).toBe(5);
   });
 
   it('brings an older backup up to date, and a second restore changes nothing', async () => {

@@ -115,9 +115,10 @@ export const scheduleDayOf = (w: Workout): number => w.scheduleDay ?? weekdayInd
  * The Monday-to-Sunday week starting `monday`, from each routine's repeating days. Nothing is
  * stored about the week itself: a card is ticked by a finished session of its routine, for its
  * weekday, dated inside this week. So a new week starts clear, and an old one still shows what was done.
- * `weeks` says whether it is Week A or Week B; without it there is only Week A.
+ * `weeks` says whether it is Week A or Week B; without it there is only Week A. `off` are the routines
+ * of programmes not in use (`offSchedule`): they show only where a session was logged.
  */
-export function scheduleWeek(routines: Routine[], workouts: Workout[], monday: string, weeks?: WeekStart[]): WeekCell[][] {
+export function scheduleWeek(routines: Routine[], workouts: Workout[], monday: string, weeks?: WeekStart[], off?: ReadonlySet<string>): WeekCell[][] {
   const dates = weekDates(monday);
   const thisWeek = workouts.filter((w) => w.routineId && inWeek(w.date, monday));
   const rank: Record<string, number> = { done: 3, in_progress: 2, skipped: 1 };
@@ -138,7 +139,8 @@ export function scheduleWeek(routines: Routine[], workouts: Workout[], monday: s
               ? 'skipped'
               : 'resume';
         return { routine, day, date, state, workout };
-      }),
+      })
+      .filter((c) => c.workout || !off?.has(c.routine.id)),
   );
 }
 

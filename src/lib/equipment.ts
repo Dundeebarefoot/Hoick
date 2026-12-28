@@ -36,6 +36,19 @@ export const EQUIPMENT = [
   { key: 'pool', label: 'Pool' },
 ] as const;
 
+/**
+ * The same equipment in groups, for choosing a group first (the filter, a place's list). Each key is
+ * in one group (a test checks), and lists are shown in alphabetical order.
+ */
+export const EQUIPMENT_GROUPS: readonly { label: string; keys: readonly EquipmentKey[] }[] = [
+  { label: 'Bars and benches', keys: ['bench', 'box', 'dipbars', 'pullup', 'rings'] },
+  { label: 'Cardio machines', keys: ['bike', 'elliptical', 'rower', 'skierg', 'stairs', 'treadmill'] },
+  { label: 'Free weights', keys: ['barbell', 'clubs', 'dumbbell', 'ezbar', 'kettlebell', 'landmine', 'medball', 'sandbag', 'trapbar', 'plates'] },
+  { label: 'Pool', keys: ['pool'] },
+  { label: 'Small equipment', keys: ['abwheel', 'bands', 'battleropes', 'roller', 'rope', 'sled', 'sliders', 'swissball'] },
+  { label: 'Weight machines', keys: ['cable', 'machine'] },
+];
+
 export type EquipmentKey = (typeof EQUIPMENT)[number]['key'];
 
 const LABEL = new Map<string, string>(EQUIPMENT.map((e) => [e.key, e.label]));
@@ -120,3 +133,23 @@ export function kitList(keys: readonly string[]): string {
   const names = keys.map((k, i) => (i === 0 ? equipmentLabel(k) : equipmentLabel(k).toLowerCase()));
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : (names[0] ?? '');
 }
+
+/**
+ * The equipment across the places you train at now. A place that has not said what it has goes by `mine`,
+ * the list kept on Profile before places had their own. Undefined when nothing at all has been said.
+ */
+export function kitAcross(places: { equipment?: string[]; off?: boolean }[], mine: readonly EquipmentKey[] | undefined): EquipmentKey[] | undefined {
+  const said = places.filter((p) => !p.off).flatMap((p) => [kitOf(p) ?? mine]).filter((k) => !!k);
+  return said.length ? knownEquipment(said.flatMap((k) => [...k!])) : mine && [...mine];
+}
+
+/** With nothing said yet, everything is offered but swimming, which is only for those who add a pool. */
+export const ASSUMED_KIT: readonly EquipmentKey[] = EQUIPMENT.map((e) => e.key).filter((k) => k !== 'pool');
+
+/** What a kind of place usually has, to start its list from. A full gym has all but the outdoor and strongman pieces. */
+const GYM_LACKS: readonly EquipmentKey[] = ['pool', 'clubs', 'sandbag', 'sled', 'landmine', 'trapbar', 'rings'];
+export const USUAL_KIT: Partial<Record<string, readonly EquipmentKey[]>> = {
+  gym: EQUIPMENT.map((e) => e.key).filter((k) => !GYM_LACKS.includes(k)),
+  pool: ['pool'],
+  studio: ['roller'],
+};

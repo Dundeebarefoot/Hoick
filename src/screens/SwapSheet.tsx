@@ -54,7 +54,7 @@ export function SwapSheet({
             <span className="block-pic">{ExercisePicture[pictureOf(e)]}</span>
             <div className="grow">
               <div className="title">{e.name}</div>
-              <div className="sub">{needsOf(e).length ? kitList(needsOf(e)) : 'No kit'}</div>
+              <div className="sub">{needsOf(e).length ? kitList(needsOf(e)) : 'No equipment'}</div>
             </div>
             {effort && <span className="badge">{EFFORT_LABEL[effort]}</span>}
           </button>

@@ -20,7 +20,11 @@ import { useCloseStale } from './useCloseStale';
 import { useUpdateCheck } from './useUpdateCheck';
 import { useAutoBackup } from './useAutoBackup';
 import { ExerciseDetail, ExerciseList } from './screens/Exercises';
-import { ClassicList, ClassicScreen } from './screens/Classics';
+import { AddExerciseScreen, AddRoutineScreen, AddScreen } from './screens/Add';
+import BottomBar, { BAR_ICON, useBar } from './screens/BottomBar';
+import { BAR_ITEMS } from './lib/bar';
+import { PlacesScreen } from './screens/Spaces';
+import { NewProgramme, ClassicScreen } from './screens/Classics';
 import TimerScreen, { SavedTimers } from './screens/TimerScreen';
 import { Library, NoteScreen } from './screens/Library';
 import Settings from './screens/Settings';
@@ -59,26 +63,26 @@ function TrackPill() {
  * Today's header there.
  */
 const WIDE_TABS = [
-  { to: '/', label: 'Today', icon: Icon.today, owns: /^\/($|week|day\/|workout\/|settings|pass|track\/)/ },
-  { to: '/plan', label: 'Plan', icon: Icon.plan, owns: /^\/(plan|programme\/|space\/|routine\/)/ },
+  { to: '/', label: 'Today', icon: Icon.today, owns: /^\/($|add|week|day\/|workout\/|settings|pass|scan|track\/)/ },
+  { to: '/plan', label: 'Plan', icon: Icon.plan, owns: /^\/(plan|programme\/|classics|places|space\/|routine\/)/ },
   { to: '/review', label: 'Review', icon: Icon.chart, owns: /^\/(review|progress|history|calendar|exercise\/)/ },
   { to: '/timer', label: 'Timer', icon: Icon.timer, owns: /^\/timer/ },
-  { to: '/library', label: 'Library', icon: Icon.library, owns: /^\/(library|note\/|exercises|classics|more)/ },
+  { to: '/library', label: 'Library', icon: Icon.library, owns: /^\/(library|note\/|exercises|more|bar)/ },
 ];
 
 /**
- * On the phone, three: the phone is for doing (design review, step 2).
+ * On the phone, three, and up to two of your own (`/bar`): the phone is for doing (design review, step 2).
  * Plan, Review, Library and Settings live under More, which stays lit on
  * any of their screens.
  */
 const PHONE_TABS = [
-  { to: '/', label: 'Today', icon: Icon.today, owns: /^\/($|week|day\/|workout\/|pass|track\/)/ },
+  { to: '/', label: 'Today', icon: Icon.today, owns: /^\/($|add|week|day\/|workout\/)/ },
   { to: '/timer', label: 'Timer', icon: Icon.timer, owns: /^\/timer/ },
   {
     to: '/more',
     label: 'More',
     icon: Icon.more,
-    owns: /^\/(more|settings|profile|plan|programme\/|space\/|routine\/|review|progress|history|calendar|exercise|classics|library|note\/)/,
+    owns: /^\/(more|bar|pass|scan|track\/|places|settings|profile|plan|programme\/|space\/|routine\/|review|progress|history|calendar|exercise|classics|library|note\/)/,
   },
 ];
 
@@ -115,12 +119,17 @@ function ScrollReset() {
 
 function TabBar() {
   const { pathname } = useLocation();
-  const tabs = useWide() ? WIDE_TABS : PHONE_TABS;
+  const wide = useWide();
+  const chosen = useBar();
+  // Your own buttons go between Today and Timer, and light up in place of the tab a screen is usually under.
+  const extras = wide ? [] : BAR_ITEMS.filter((i) => chosen.includes(i.key)).map((i) => ({ ...i, icon: BAR_ICON[i.key] }));
+  const tabs = wide ? WIDE_TABS : [PHONE_TABS[0], ...extras, ...PHONE_TABS.slice(1)];
+  const lit = extras.find((t) => t.owns.test(pathname)) ?? tabs.find((t) => t.owns.test(pathname));
   return (
     <nav className="nav" aria-label="Main">
       <div className="nav-inner" style={{ ['--tabs' as string]: tabs.length }}>
         {tabs.map((t) => {
-          const active = t.owns.test(pathname);
+          const active = t === lit;
           return (
             <Link key={t.to} to={t.to} className={active ? 'active' : ''} aria-current={active ? 'page' : undefined}>
               {t.icon}
@@ -142,17 +151,23 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<Today />} />
+      <Route path="/add" element={<AddScreen />} />
+      <Route path="/add/exercise" element={<AddExerciseScreen />} />
+      <Route path="/add/routine" element={<AddRoutineScreen />} />
+      <Route path="/places" element={<PlacesScreen />} />
+      <Route path="/bar" element={<BottomBar />} />
       <Route path="/week" element={<Week />} />
       <Route path="/space/:id" element={<SpaceScreen />} />
       <Route path="/routine/:id" element={wide ? <PlanWorkspace /> : <RoutineEdit />} />
       <Route path="/plan" element={wide ? <PlanWorkspace /> : <PlanScreen />} />
+      <Route path="/programme/new" element={<NewProgramme />} />
       <Route path="/programme/:id" element={<ProgrammeScreen />} />
       <Route path="/programme/:id/results" element={<ProgrammeResults />} />
       <Route path="/day/:date/:routineId" element={<DayScreen />} />
       <Route path="/workout/:id" element={<WorkoutScreen />} />
       <Route path="/workout/:id/exercise/:itemId" element={<ExerciseScreen />} />
       <Route path="/review" element={<Review />} />
-      <Route path="/classics" element={<ClassicList />} />
+      <Route path="/classics" element={<NewProgramme />} />
       <Route path="/classics/:key" element={<ClassicScreen />} />
       <Route path="/exercises" element={<ExerciseList />} />
       <Route path="/exercise/:id" element={<ExerciseDetail />} />
@@ -166,7 +181,8 @@ function AppRoutes() {
       <Route path="/settings" element={<Settings />} />
       <Route path="/profile" element={<Profile />} />
       <Route path="/more" element={<More />} />
-      <Route path="/pass" element={<Passes />} />
+      <Route path="/pass" element={<Passes key="pass" />} />
+      <Route path="/scan" element={<Passes key="scan" scan />} />
       <Route path="/track/:id" element={<TrackScreen />} />
       <Route path="*" element={<Today />} />
     </Routes>

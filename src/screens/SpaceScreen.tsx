@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, uid, type Routine } from '../db/schema';
+import { db } from '../db/schema';
 import { checkLine } from '../lib/check';
 import { programmeProgress } from '../db/queries';
 import { isoDate, relativeDay } from '../lib/dates';
 import { weeksLabel } from '../lib/weeks';
-import { deleteSpace, getWeeks, newProgramme, startWorkout } from '../actions';
+import { deleteSpace, getWeeks, newProgramme, newRoutine, startWorkout } from '../actions';
 import { Icon, Page, SectionTitle, useBusy, useFeedback } from '../ui';
 import { SpaceForm } from './Spaces';
 import { activityOf } from '../lib/activities';
@@ -39,8 +39,8 @@ export default function SpaceScreen() {
   const { space, routines, programmes, workouts, weeks } = data;
   if (!space) {
     return (
-      <Page title="Space" back="/plan">
-        <div className="empty">This space no longer exists.</div>
+      <Page title="Place" back>
+        <div className="empty">This place no longer exists.</div>
       </Page>
     );
   }
@@ -51,25 +51,23 @@ export default function SpaceScreen() {
     .slice(0, 12);
 
   const addRoutine = async () => {
-    const r: Routine = { id: uid(), spaceId: id, name: 'New routine', logStyle: 'sets', items: [], order: routines.length };
-    await db.routines.add(r);
-    nav(`/routine/${r.id}`);
+    nav(`/routine/${await newRoutine({ spaceId: id })}`);
   };
 
   const addProgramme = async () => {
-    nav(`/programme/${await newProgramme(id)}`);
+    nav(`/programme/${await newProgramme({ spaceId: id })}`);
   };
 
   const remove = async () => {
     const ok = await confirm({
       title: `Delete ${space.name}?`,
       body: `This removes its ${routines.length} routines, ${programmes.length} programmes and ${workouts.length} logged sessions. It cannot be undone.`,
-      action: 'Delete space',
+      action: 'Delete place',
       danger: true,
     });
     if (ok) {
       await deleteSpace(id);
-      nav('/plan');
+      nav('/places');
     }
   };
 
@@ -77,9 +75,9 @@ export default function SpaceScreen() {
     <div style={{ ['--space' as string]: displayColour(space.color) }}>
       <Page
         title={space.name}
-        back="/plan"
+        back
         actions={
-          <button className="icon-btn" aria-label="Edit space" onClick={() => setEditing(true)}>
+          <button className="icon-btn" aria-label="Edit place" onClick={() => setEditing(true)}>
             {Icon.pencil}
           </button>
         }
@@ -95,7 +93,7 @@ export default function SpaceScreen() {
                     <div className="grow">
                       <div className="title">{p.name}</div>
                       <div className="sub">
-                        {p.weeks} weeks · {prog.done} of {prog.total} done
+                        {p.repeats ? 'Same every week' : `${p.weeks} weeks · ${prog.done} of ${prog.total} done`}
                       </div>
                     </div>
                     {p.active && <span className="badge ok">Active</span>}
@@ -135,22 +133,15 @@ export default function SpaceScreen() {
             </div>
           ))}
           {!routines.length && <div className="empty">No routines yet.</div>}
-          <Link to={`/classics?space=${id}`} className="row quiet-row">
-            <div className="grow">Start from a classic</div>
+          <Link to="/programme/new" className="row quiet-row">
+            <div className="grow">Start from a preset</div>
             {Icon.chevRight}
           </Link>
         </div>
 
-        {/* "Quick session" sat beside this until 2 December 2026; now it has the row to itself. */}
-        {programmes.length === 0 ? (
-          <button className="btn block" onClick={addProgramme}>
-            + Programme
-          </button>
-        ) : (
-          <Link className="btn block" to={`/history?space=${id}`}>
-            All history
-          </Link>
-        )}
+        <Link className="btn block" to={`/history?space=${id}`}>
+          All history
+        </Link>
 
         <SectionTitle>History</SectionTitle>
         <div className="card flush">
@@ -173,7 +164,7 @@ export default function SpaceScreen() {
         </div>
 
         <button className="btn ghost danger" onClick={remove}>
-          Delete this space
+          Delete this place
         </button>
 
         {editing && <SpaceForm space={space} onClose={() => setEditing(false)} />}

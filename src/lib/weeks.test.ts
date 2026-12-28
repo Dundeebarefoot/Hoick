@@ -100,13 +100,13 @@ describe('Week B in the database', () => {
 
   it('new routines and single exercises go on the week they were added to', async () => {
     await addWeekB(WED0);
-    const id = await newRoutine('s1', [1], 'B');
+    const id = await newRoutine({ spaceId: 's1', days: [1], letter: 'B' });
     expect(await db.routines.get(id)).toMatchObject({ daysB: [1] });
     expect((await db.routines.get(id))?.days).toBeUndefined();
 
     const curl = { id: 'e1', name: 'Curl', measure: 'weight_reps' as const, links: [] };
-    const one = await newSingleRoutine(curl, 's1', [1], 'A');
-    expect(await newSingleRoutine(curl, 's1', [3], 'B')).toBe(one);
+    const one = await newSingleRoutine(curl, { spaceId: 's1', days: [1] });
+    expect(await newSingleRoutine(curl, { spaceId: 's1', days: [3], letter: 'B' })).toBe(one);
     expect(await db.routines.get(one)).toMatchObject({ days: [1], daysB: [3] });
     // Off its last day in A it is still on B; off that too, it goes.
     await takeOffDay((await db.routines.get(one))!, 1, 'A');
@@ -118,7 +118,7 @@ describe('Week B in the database', () => {
   it('removing Week B keeps Week A, the routines and the log', async () => {
     await addWeekB(WED0);
     const curl = { id: 'e1', name: 'Curl', measure: 'weight_reps' as const, links: [] };
-    const onlyB = await newSingleRoutine(curl, 's1', [3], 'B');
+    const onlyB = await newSingleRoutine(curl, { spaceId: 's1', days: [3], letter: 'B' });
     await startWorkout({ spaceId: 's1', routine: press, date: WED0 });
     await removeWeekB();
     expect(await getWeeks()).toBeUndefined();

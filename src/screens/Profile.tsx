@@ -1,37 +1,29 @@
-import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/schema';
-import { getMyKit, getSetting, setSetting } from '../actions';
-import { MY_KIT_KEY, type EquipmentKey } from '../lib/equipment';
+import { getSetting, setSetting } from '../actions';
 import { BODY_WEIGHT_KEY } from '../lib/stats';
-import { Field, NumInput, Page } from '../ui';
-import { KitField } from './KitField';
+import { Field, Icon, NumInput, Page } from '../ui';
 
-/** What the app knows about you: the kit you have, which the exercise lists go by, and your body weight. */
+/** What the app knows about you: where you train (`/places`) and your body weight. */
 export default function Profile() {
   const saved = useLiveQuery(async () => {
-    const [kit, weight] = await Promise.all([getMyKit(), getSetting(BODY_WEIGHT_KEY)]);
-    return { kit, weight: typeof weight === 'number' ? weight : undefined };
+    const weight = await getSetting(BODY_WEIGHT_KEY);
+    return { weight: typeof weight === 'number' ? weight : undefined };
   }, []);
-  // What was just ticked, ahead of the save, so quick taps build on each other.
-  const [ticked, setTicked] = useState<{ kit: EquipmentKey[] | undefined }>();
   if (!saved) return null;
-
-  const setKit = (kit: EquipmentKey[] | undefined) => {
-    setTicked({ kit });
-    void (kit ? setSetting(MY_KIT_KEY, kit) : db.settings.delete(MY_KIT_KEY));
-  };
 
   return (
     <Page title="Profile" back>
-      <div className="card stack">
-        <KitField
-          label="Kit you have"
-          value={ticked ? ticked.kit : saved.kit}
-          onChange={setKit}
-          unset="Tick what you have, and you only see exercises you can do."
-          some="You only see exercises you can do with this, and bodyweight ones. A space with its own kit goes by that."
-        />
+      <div className="card flush">
+        <Link to="/places" className="row">
+          {Icon.place}
+          <div className="grow">
+            <div className="title">Places</div>
+            <div className="sub">Where you train, and what is there</div>
+          </div>
+          {Icon.chevRight}
+        </Link>
       </div>
       <div className="card stack">
         <Field label="Body weight">

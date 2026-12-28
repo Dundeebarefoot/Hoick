@@ -8,8 +8,9 @@ import { builtInFor, findExercises, isFiltering, nameKey, wholeLibrary, worksOf 
 import { muscleList } from '../lib/muscles';
 import { linkAbove, normaliseGroups, updateRoutine } from '../lib/logging';
 import { routineCopy, withDay, withoutDay } from '../lib/planning';
+import { programmesInOrder } from '../lib/schedule';
 import { daysChange, daysIn, WEEK_LETTERS, type WeekLetter } from '../lib/weeks';
-import { kitList, kitOf, missingFrom, missingIn } from '../lib/equipment';
+import { ASSUMED_KIT, kitList, kitOf, missingFrom, missingIn } from '../lib/equipment';
 import { Chips, Field, Icon, IconPicker, Note, Page, SectionTitle, Sheet, useBusy, useFeedback } from '../ui';
 import { activityLabel, guessActivity, knownActivity, pictureOf } from '../lib/activities';
 import { ACTIVITY_OPTIONS, ActivityIcon, ExercisePicture } from '../icons';
@@ -30,20 +31,19 @@ export const EXERCISE_DRAG = 'application/x-exercise-id';
 const RECENT = 10;
 
 /**
- * Every exercise, your own and the built-in ones, with search and body part and kit filters, held to the
- * space's kit or, when it has not said, to yours (Profile). Used in the phone's picker sheet and, on a wide window, as the library column beside a routine.
- * It opens on Recent. A built-in exercise is copied into your own as it is picked.
+ * Every exercise, your own and the built-in ones, with search and body part and equipment filters, held to
+ * what the place has or, when it has not said, to what your places have between them. Used full screen on the
+ * phone and, on a wide window, as the library column beside a routine. It opens on Recent, never on
+ * the whole list; that is a tap away. A built-in exercise is copied into your own as it is picked.
  */
 export function ExerciseBrowser({
   onPick,
   spaceId,
-  autoFocus,
   panel,
 }: {
   onPick: (e: Exercise) => void;
   /** The space it is for: exercises needing kit it does not have are held back. */
   spaceId?: string;
-  autoFocus?: boolean;
   /** As a library column: rows can be dragged into the routine, and link to their details. */
   panel?: boolean;
 }) {
@@ -54,22 +54,24 @@ export function ExerciseBrowser({
   // Null once looked up and not chosen, so the list waits for it rather than flash everything.
   const mine = useLiveQuery(async () => (await getMyKit()) ?? null, []);
   const [q, setQ] = useState('');
+  const [browsing, setBrowsing] = useState(false);
   const [measure, setMeasure] = useState<Measure>('weight_reps');
   const [filter, setFilter] = useFilter(panel ? 'panel' : undefined);
   const [showAll, setShowAll] = useState(false);
   const { busy, run } = useBusy();
   const needle = q.trim();
-  // Kit picked in the filter is what you have to hand, so it is used instead of the space's.
-  const spaceKit = kitOf(space);
-  const kit = spaceKit ?? mine ?? undefined;
-  const filtering = !!kit && !filter.kit.length;
+  const places = useLiveQuery(() => db.spaces.orderBy('order').toArray(), []) ?? [];
+  // Routines are for one place. Anywhere else, one of your places can be picked in the filter.
+  const here = space ?? places.find((p) => p.id === filter.place);
+  const kit = kitOf(here) ?? mine ?? ASSUMED_KIT;
   const possible = (e: Exercise) => !missingFrom(e, kit).length;
   const found = useMemo(() => findExercises(exercises, needle, filter), [exercises, needle, filter]);
-  const usable = (list: Exercise[]) => (filtering && !showAll ? list.filter(possible) : list);
+  const usable = (list: Exercise[]) => (showAll ? list : list.filter(possible));
   const main = usable(found.main);
   const also = usable(found.also);
+  const narrowed = !!needle || isFiltering(filter);
   const heldBack = found.main.length + found.also.length - main.length - also.length;
-  const shownRecent = needle || isFiltering(filter) ? [] : usable(recent ?? []);
+  const shownRecent = narrowed || browsing ? [] : usable(recent ?? []);
   // Already here under this name or another: nothing to create.
   const exact = !!builtInFor({ name: needle }) || exercises.some((e) => nameKey(e.name) === nameKey(needle));
 
@@ -82,7 +84,7 @@ export function ExerciseBrowser({
   };
 
   const row = (e: Exercise) => {
-    const missing = filter.kit.length ? [] : missingFrom(e, kit);
+    const missing = missingFrom(e, kit);
     const text = (
       <div className="grow">
         <div className="title">{e.name}</div>
@@ -119,28 +121,43 @@ export function ExerciseBrowser({
     <>
       <input
         className="input"
-        autoFocus={autoFocus}
+        aria-label="Search exercises"
         placeholder="Search or type a new name"
         value={q}
         onChange={(e) => setQ(e.target.value)}
       />
-      <ExerciseFilter value={filter} onChange={setFilter} kit={showAll ? undefined : kit} />
-      {filtering && <KitLine place={spaceKit && space?.name} showAll={showAll} heldBack={heldBack} onToggle={() => setShowAll((v) => !v)} />}
+      <ExerciseFilter
+        value={filter}
+        onChange={setFilter}
+        kit={showAll ? undefined : kit}
+        places={space ? undefined : places}
+        count={main.length + also.length}
+        // With nothing done lately to show, the body parts are the way in.
+        startOpen={!panel && !recent.length}
+      />
       {shownRecent.length > 0 && (
         <>
           <div className="group-label">Recent</div>
           <div className="card flush">{shownRecent.map(row)}</div>
-          <div className="group-label">All</div>
         </>
       )}
-      <ExerciseRows
-        // A new search or filter starts again at the top of its list.
-        key={JSON.stringify([needle, filter])}
-        main={main}
-        also={also}
-        row={row}
-        empty={heldBack ? `No matches with ${spaceKit ? `the kit in ${space?.name}` : 'your kit'}.` : 'No matches.'}
-      />
+      {narrowed || browsing ? (
+        <>
+          <ExerciseRows
+            // A new search or filter starts again at the top of its list.
+            key={JSON.stringify([needle, filter])}
+            main={main}
+            also={also}
+            row={row}
+            empty={heldBack ? `Nothing with the equipment ${here ? `at ${here.name}` : 'you have'}.` : 'No matches.'}
+          />
+          <KitLine showAll={showAll} heldBack={heldBack} onToggle={() => setShowAll((v) => !v)} />
+        </>
+      ) : (
+        <button type="button" className="kit-filter" onClick={() => setBrowsing(true)}>
+          Browse all {main.length}
+        </button>
+      )}
       {needle && !exact && (
         <div className="card stack">
           <span className="sub">Create “{needle}”, measured by:</span>
@@ -173,8 +190,8 @@ export function ExercisePicker({
   spaceId?: string;
 }) {
   return (
-    <Sheet title={title} onClose={onClose}>
-      <ExerciseBrowser onPick={onPick} spaceId={spaceId} autoFocus />
+    <Sheet title={title} full onClose={onClose}>
+      <ExerciseBrowser onPick={onPick} spaceId={spaceId} />
     </Sheet>
   );
 }
@@ -302,6 +319,7 @@ export default function RoutineEdit({
   const exercises = useLiveQuery(() => db.exercises.toArray(), []) ?? [];
   const spaces = useLiveQuery(() => db.spaces.orderBy('order').toArray(), []) ?? [];
   const weeks = useLiveQuery(getWeeks, []);
+  const repeating = useLiveQuery(async () => programmesInOrder(await db.programmes.toArray()).filter((p) => p.repeats), []) ?? [];
   const [picking, setPicking] = useState(false);
   const [editing, setEditing] = useState<string>();
   const [menu, setMenu] = useState(false);
@@ -364,8 +382,8 @@ export default function RoutineEdit({
   // The space as a row of chips, the chosen one filled in its own colour.
   const spaceField = (
     <div className="field">
-      <span>Space</span>
-      <div className="re-spaces" role="group" aria-label="Space">
+      <span>Place</span>
+      <div className="re-spaces" role="group" aria-label="Place">
         {spaces.map((s) => {
           const on = s.id === routine.spaceId;
           return (
@@ -384,10 +402,23 @@ export default function RoutineEdit({
       </div>
     </div>
   );
+  // The programme it is part of. A single exercise stays with the week it was put on.
+  const programmeField = !routine.single && repeating.length > 0 && (
+    <Field label="Programme">
+      <select value={repeating.some((p) => p.id === routine.programmeId) ? routine.programmeId : ''} onChange={(e) => void patch({ programmeId: e.target.value || undefined })}>
+        <option value="">None</option>
+        {repeating.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.name}
+          </option>
+        ))}
+      </select>
+    </Field>
+  );
   // A warning note (design review step 4), not a line of coloured text.
   const kitWarning = impossible > 0 && (
     <Note warn icon={Icon.info}>
-      {impossible} exercise{impossible === 1 ? ' needs' : 's need'} kit {space?.name} does not have. They are marked below.
+      {impossible} exercise{impossible === 1 ? ' needs' : 's need'} equipment {space?.name} does not have. They are marked below.
     </Note>
   );
   // The routine's icon: the one picked, or a guess from its name.
@@ -486,6 +517,7 @@ export default function RoutineEdit({
         </div>
         <div className="ws-settings">
           {spaceField}
+          {programmeField}
           {activityField}
           {daysField}
           {styleField}
@@ -525,6 +557,7 @@ export default function RoutineEdit({
         </div>
 
         <div className="card re-settings">
+          {programmeField}
           {spaceField}
           {daysField}
           {styleField}

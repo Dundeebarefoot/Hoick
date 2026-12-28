@@ -3,6 +3,27 @@
 Last updated 28 December 2026. Work happens on `further-development`;
 pushing it to `main` publishes the app (see `CLAUDE.md`).
 
+## 28 December 2026: Plan by programme, the "+" screens, places
+
+- **Plan** is a card per programme. The round button puts it on the week or takes
+  it off; a repeating one takes the place of the repeating one in use. Nothing
+  logged is touched, and a past week still shows what was done. "New programme"
+  starts from scratch or from a preset.
+- **Database version 5**: routines that were on the week become a programme,
+  "My week" (`src/db/weekAsProgramme.ts`). Restoring an older backup does the same.
+- **Presets** now have their own names (Starting Strength, StrongLifts 5×5, GZCLP…).
+  The Recommended Routine's core work is simplified to three exercises.
+- **"+" on Today** is a full screen: Exercise, then Routine. Routines are grouped by
+  programme. The exercise filters open in groups, and the keyboard waits for a tap.
+- **Equipment filter**: picking barbell finds everything that uses one, a bench press
+  included, within what your places have. It used to mean "only a barbell".
+- **Places** (were Spaces) each hold their equipment and can be switched off. A pool
+  is only assumed when a place has one.
+- **Bottom bar**: up to two extra buttons (`src/lib/bar.ts`). Rest is an armchair.
+
+To try on the phone: switch programme and back; "+" then Exercise; add the gym pass
+to the bottom bar; check an existing week arrived as "My week".
+
 ## 28 December 2026: security check
 
 - **Restoring a backup** drops any link that is not http or https (it could run

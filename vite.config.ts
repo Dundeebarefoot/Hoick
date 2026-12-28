@@ -1,8 +1,9 @@
 /// <reference types="vitest" />
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { execSync } from 'node:child_process';
+import { securityHeaders } from './scripts/security-headers.ts';
 
 // Which commit this copy was built from, shown at the bottom of Settings.
 // GitHub Actions sets GITHUB_SHA when it publishes, and Cloudflare sets
@@ -18,9 +19,27 @@ function buildCommit(): string {
   }
 }
 
+/**
+ * Writes dist/_headers, which Cloudflare reads: rules that tell the browser what the app may load
+ * and do (scripts/security-headers.ts). GitHub Pages ignores the file.
+ */
+function headersFile(syncUrl?: string): Plugin {
+  return {
+    name: 'security-headers',
+    apply: 'build',
+    // After everything else, so it sees the page exactly as it is published.
+    enforce: 'post',
+    generateBundle(_options, bundle) {
+      const page = bundle['index.html'];
+      if (page?.type !== 'asset') throw new Error('No index.html to write the security headers for.');
+      this.emitFile({ type: 'asset', fileName: '_headers', source: securityHeaders(String(page.source), syncUrl) });
+    },
+  };
+}
+
 // Relative base + hash routing means the build works at any address: the root
 // of Cloudflare's, or the sub-folder on GitHub Pages.
-export default defineConfig(({ command }) => ({
+export default defineConfig(({ command, mode }) => ({
   base: './',
   define: {
     // The dev server says "dev"; a build names its commit.
@@ -29,6 +48,7 @@ export default defineConfig(({ command }) => ({
   },
   plugins: [
     react(),
+    headersFile(loadEnv(mode, process.cwd()).VITE_SYNC_URL),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
@@ -53,5 +73,5 @@ export default defineConfig(({ command }) => ({
     }),
   ],
   server: { port: 5173, strictPort: true },
-  test: { environment: 'node', include: ['src/**/*.test.ts'] },
+  test: { environment: 'node', include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'] },
 }));

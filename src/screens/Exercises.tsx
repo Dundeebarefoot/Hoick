@@ -21,7 +21,7 @@ import { ExerciseFilter, ExerciseRows, KitLine, SomeRows, useFilter } from './Ex
 import { CATEGORIES, CATEGORY_LABEL, categoryOf, guessCategory, type ExerciseCategory } from '../lib/categories';
 import { MOVEMENTS, MOVEMENT_LABEL, guessedMovementOf, movementOf } from '../lib/movement';
 import { canUseBodyWeight, guessBodyweight, shownAs, usesBodyWeight, type ShownAs } from '../lib/bodyweight';
-import { cleanUrl, videoFor, videoSearchUrl } from '../lib/videos';
+import { cleanUrl, safeLink, videoFor, videoSearchUrl } from '../lib/videos';
 import { BODY_WEIGHT_KEY, METRIC_LABEL, METRIC_UNIT, metricsFor, metricValue, records, sideGap, type Metric } from '../lib/stats';
 import { LineChart } from '../charts';
 import { Chips, Field, FoldCard, Icon, IconPicker, MultiChips, Page, SectionTitle, Sheet, useFeedback } from '../ui';
@@ -547,7 +547,7 @@ export function ExerciseDetail() {
               <p>{e.adjustments}</p>
             </div>
           )}
-          {e.links.map((l) => (
+          {e.links.filter((l) => safeLink(l.url)).map((l) => (
             <a key={l.url} className="link" href={l.url} target="_blank" rel="noopener noreferrer">
               {l.label} ↗
             </a>

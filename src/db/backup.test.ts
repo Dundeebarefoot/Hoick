@@ -130,6 +130,33 @@ describe('refusing a damaged file', () => {
     expect((await db.exercises.get('e1'))?.links).toEqual([]);
   });
 
+  it('drops addresses that could run code, and pictures from the web, and keeps the rest', async () => {
+    const db = freshDb();
+    const code = 'javascript:alert(1)';
+    const ok = { label: 'Guide', url: 'https://example.com/a' };
+    const picture = 'data:image/png;base64,AAAA';
+    await importBackup(
+      db,
+      file({
+        exercises: [
+          { id: 'e1', name: 'E', measure: 'reps', video: code, links: [{ label: 'Bad', url: code }, ok, { label: 'None' }] },
+          { id: 'e2', name: 'F', measure: 'reps', video: 'https://youtu.be/abc', links: [] },
+        ],
+        passes: [
+          { id: 'p1', name: 'P', kind: 'image', image: 'https://example.com/x.png', order: 0 },
+          { id: 'p2', name: 'Q', kind: 'image', image: picture, order: 1 },
+        ],
+      }),
+      'merge',
+    );
+    const e1 = await db.exercises.get('e1');
+    expect(e1?.video).toBeUndefined();
+    expect(e1?.links).toEqual([ok]);
+    expect((await db.exercises.get('e2'))?.video).toBe('https://youtu.be/abc');
+    expect((await db.passes.get('p1'))?.image).toBeUndefined();
+    expect((await db.passes.get('p2'))?.image).toBe(picture);
+  });
+
   it('refuses a damaged row, and writes nothing', async () => {
     const db = await filled();
     const before = await exportBackup(db);

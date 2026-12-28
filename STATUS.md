@@ -3,6 +3,22 @@
 Last updated 28 December 2026. Work happens on `further-development`;
 pushing it to `main` publishes the app (see `CLAUDE.md`).
 
+## 28 December 2026: security check
+
+- **Restoring a backup** drops any link that is not http or https (it could run
+  code when tapped) and any pass picture that is not in the file. The screens
+  check links too (`safeLink` in `src/lib/videos.ts`).
+- **Security headers** on the Cloudflare address: the browser runs only the app's
+  own code and contacts only the places it needs. They are written at build time
+  by `scripts/security-headers.ts`; **a new outside address must be added there**
+  or the browser will block it. GitHub Pages cannot send them.
+- **Libraries**: React Router 7, Vite 8, Vitest 5 and others. Four moderate
+  warnings remain in the tool that lists files for offline use (`workbox-build`);
+  it runs only while building, never in the app.
+- **Sync wording**: signed out, the app still contacts the sync service on
+  opening, sending table names and a random id but none of the log. Settings and
+  the README now say so correctly.
+
 ## 28 December 2026: Codex's second review before version 1.0
 
 Codex (GPT-6.3 Astra) read `2383d79` and made 12 findings. All were real; all

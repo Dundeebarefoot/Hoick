@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { SUGGESTED_VIDEOS } from '../data/videos';
-import { cleanUrl, videoFor, videoSearchUrl } from './videos';
+import { cleanUrl, safeLink, videoFor, videoSearchUrl } from './videos';
 import { canRedraw, linearFormat, linkIn } from './scan';
 
 describe('exercise videos', () => {
+  it('never offers an address that could run code', () => {
+    const code = 'javascript:alert(1)//youtube.com';
+    expect(safeLink(code)).toBeUndefined();
+    expect(safeLink(' javascript:alert(1)')).toBeUndefined();
+    expect(safeLink('data:text/html,x')).toBeUndefined();
+    expect(safeLink('https://example.com')).toBe('https://example.com');
+    expect(videoFor({ name: 'Made-up move', video: code, links: [{ label: 'x', url: code }] })).toBeUndefined();
+  });
+
   it('prefers the saved video, then a video link, then the suggestion for the name', () => {
     const base = { name: 'Goblet squat', links: [] };
     expect(videoFor(base)).toBe(SUGGESTED_VIDEOS['Goblet squat']);

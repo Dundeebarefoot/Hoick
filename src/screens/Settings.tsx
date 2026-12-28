@@ -92,7 +92,7 @@ function SyncCard({ onBackup }: { onBackup: () => Promise<void> }) {
       <p className="sub">
         {signedIn
           ? 'Syncs while the app is open and online. Use the same email on other devices.'
-          : 'Sign in with the same email on each device to share your log. Until then, nothing leaves this device.'}
+          : 'Sign in with the same email on each device to share your log. Until then, your log stays on this device.'}
       </p>
       {signedIn && state?.phase === 'error' && state.error && <p className="sub">{state.error.message}</p>}
       {signedIn ? (

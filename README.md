@@ -22,7 +22,7 @@ It also **backs itself up**, unless you turn that off. "Latest" is saved after e
 
 Nothing leaves the device unless you use one of these:
 
-- **Sync** (optional, off until set up and signed in to): your log is stored on [Dexie Cloud](https://dexie.org/cloud/) so your devices can share it.
+- **Sync** (optional, off until set up and signed in to): your log is stored on [Dexie Cloud](https://dexie.org/cloud/) so your devices can share it. A copy built with a sync address contacts that service on opening even when signed out. It sends the names of the app's tables and a random id, and none of your log.
 - **GPS tracking**: the map pictures are fetched from OpenStreetMap's servers for the area you are looking at. Your route itself is not sent anywhere.
 - **Video and code links** open the site they point to, when you tap them.
 - **Sharing a spreadsheet** of your log sends the file to the app you pick, when you tap Share.

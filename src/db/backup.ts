@@ -1,10 +1,11 @@
 import Dexie, { type Table } from 'dexie';
-import { TABLES, type AppDB, type Exercise, type ExerciseMethod, type Routine, type SetEntry, type Setting, type Space, type TableName, type TimerPreset, type Track, type Workout } from './schema';
+import { TABLES, type AppDB, type Exercise, type ExerciseMethod, type Pass, type Routine, type SetEntry, type Setting, type Space, type TableName, type TimerPreset, type Track, type Workout } from './schema';
 import { guessCategory } from '../lib/categories';
 import { guessActivity, guessSpaceIcon } from '../lib/activities';
 import { privateSetting, privateTimer, privateTimerLink } from './privateIds';
 import { sidesOf } from '../lib/logging';
 import { savesAs } from '../lib/method';
+import { cleanUrl } from '../lib/videos';
 
 // Written inside every backup file. Still the app's old name, so that backups
 // made before it became Hoick can be restored. Don't change it.
@@ -93,8 +94,29 @@ export function validateBackup(raw: unknown): Backup {
       throw new Error(`The backup's ${SECTION_NAMES[t]} are damaged.`);
     }
   }
-  return withPrivateIds(b as Backup);
+  return withSafeLinks(withPrivateIds(b as Backup));
 }
+
+/**
+ * A backup without the addresses the app would not let you type: a link that is not http or https
+ * could run code when tapped, and a pass's picture is always kept inside the file, never fetched.
+ * Only the address goes; the exercise or pass stays.
+ */
+function withSafeLinks(b: Backup): Backup {
+  const data = { ...b.data };
+  if (data.exercises) {
+    data.exercises = (data.exercises as Exercise[]).map((e) => ({
+      ...e,
+      ...(e.video !== undefined && { video: safeUrl(e.video) }),
+      ...(e.links && { links: e.links.filter((l) => isObject(l) && safeUrl(l.url)).map((l) => ({ ...l, url: safeUrl(l.url)! })) }),
+    }));
+  }
+  if (data.passes) {
+    data.passes = (data.passes as Pass[]).map((p) => (p.image === undefined || /^data:image\//i.test(String(p.image)) ? p : { ...p, image: undefined }));
+  }
+  return { ...b, data };
+}
+const safeUrl = (v: unknown): string | undefined => (typeof v === 'string' ? cleanUrl(v) : undefined);
 
 /** A backup with its settings and starter timers under today's ids (`privateIds.ts`). The file's own rows are left alone. */
 function withPrivateIds(b: Backup): Backup {

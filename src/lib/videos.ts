@@ -20,6 +20,12 @@ export function cleanUrl(raw?: string): string | undefined {
   return hostOf(url).includes('.') ? url : undefined;
 }
 
+/**
+ * An address that is safe to put in a link: http or https only. Anything else, such as a
+ * "javascript:" address in a backup someone tampered with, could run code when tapped.
+ */
+export const safeLink = (url: unknown): string | undefined => (typeof url === 'string' && /^https?:\/\//i.test(url) ? url : undefined);
+
 const SUGGESTED = new Map(Object.entries(SUGGESTED_VIDEOS).map(([name, url]) => [nameKey(name), url]));
 
 /** The suggested video under any of the names an exercise goes by. */
@@ -39,7 +45,7 @@ function suggestedFor(e: { name: string; libraryId?: string }): string | undefin
  * else the suggestion that ships with the app for that exercise name.
  */
 export function videoFor(e: Pick<Exercise, 'name' | 'video' | 'links' | 'libraryId'>): string | undefined {
-  return e.video ?? e.links.find((l) => isVideo(l.url))?.url ?? suggestedFor(e);
+  return safeLink(e.video) ?? e.links.find((l) => isVideo(l.url) && safeLink(l.url))?.url ?? suggestedFor(e);
 }
 
 /** A search to run when there is no video yet. */

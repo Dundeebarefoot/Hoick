@@ -3,6 +3,24 @@
 Last updated 28 December 2026. Work happens on `further-development`;
 pushing it to `main` publishes the app (see `CLAUDE.md`).
 
+## 28 December 2026: your own weights, odd equipment, open search
+
+- **Places**: under ticked kettlebells or dumbbells, say which sizes there are and
+  whether there is a pair (`Space.weights`, `src/lib/weights.ts`). On the exercise
+  screen − and + then go from one size to the next; with none listed, 1 kg at a time.
+- **A weight in each hand** (double kettlebells, or a load such as "2 × 16 kg"): a
+  switch between the same and a different weight. The other hand is `SetEntry.weight2`,
+  read as "16 + 20 kg", and both count in weight moved and bests. Exercises named as
+  double now count both weights even when the plan does not say "2 ×".
+- **Miscellaneous** equipment, with exercises for each. Never assumed: only for a
+  place where it is ticked. "Tib bar raise" now needs a tib bar, not plates.
+- **Search** looks through every exercise until equipment or a place is picked, and
+  each says what it needs. "Loaded carry" finds the carries.
+- **Filter**: picking a place folds the equipment under "Equipment here".
+- **Your own exercise** is a small + in the corner, not a card under the search.
+
+Checked in a desktop browser at 375 px and wide, not on a phone.
+
 ## 28 December 2026: simpler Plan, presets by place, programmes in turn
 
 - **Plan** shows each programme's name, with a tick in the corner when it is in use.

@@ -330,14 +330,14 @@ export function setsLine(sets: SetEntry[], measure: ShownAs): string {
   const rows = shownRows(sets, measure);
   const n = rows.length;
   const same = <K extends keyof SetEntry>(k: K) => rows.every((r) => r[k] === rows[0][k]);
-  if (n > 1 && !rows.some((r) => r.side) && same('reps') && same('weight') && same('count') && same('seconds') && same('metres')) {
+  if (n > 1 && !rows.some((r) => r.side) && same('reps') && same('weight') && same('weight2') && same('count') && same('seconds') && same('metres')) {
     const r = rows[0];
     if (measure === 'weight_reps' && r.reps != null)
-      return `${n} × ${r.reps}${r.weight != null ? ` @ ${formatWeight(r.weight, r.count)}` : ''}`;
+      return `${n} × ${r.reps}${r.weight != null ? ` @ ${formatWeight(r.weight, r.count, r.weight2)}` : ''}`;
     if (measure === 'bodyweight' && r.reps != null) return `${n} × ${r.reps}${r.weight ? ` @ ${bodyText(r.weight, r.count)}` : ''}`;
     if (measure === 'reps' && r.reps != null) return `${n} × ${r.reps}`;
     if (measure === 'rounds' && r.reps != null)
-      return `${n} × ${r.reps} rounds${r.weight != null ? ` @ ${formatWeight(r.weight, r.count)}` : ''}`;
+      return `${n} × ${r.reps} rounds${r.weight != null ? ` @ ${formatWeight(r.weight, r.count, r.weight2)}` : ''}`;
     if (measure === 'time' && r.seconds != null) return `${n} × ${formatSeconds(r.seconds)}`;
   }
   return summariseSets(rows, measure);
@@ -401,15 +401,22 @@ export function formatSeconds(total: number): string {
 const trim = (n: number): string => String(Math.round(n * 100) / 100);
 
 /** "16 kg", or "2 × 16 kg" for a pair. */
-export const formatWeight = (weight: number, count?: number): string =>
-  `${count && count > 1 ? `${count} × ` : ''}${trim(weight)} kg`;
+export const formatWeight = (weight: number, count?: number, weight2?: number): string =>
+  weight2 != null ? `${trim(weight)} + ${trim(weight2)} kg` : `${count && count > 1 ? `${count} × ` : ''}${trim(weight)} kg`;
+
+/** What was lifted each rep: the weight times how many there were, or the two hands added up when they differ. */
+export const liftedWeight = (s: Pick<SetEntry, 'weight' | 'weight2' | 'count'>): number | undefined =>
+  s.weight == null ? undefined : s.weight2 != null ? s.weight + s.weight2 : s.weight * (s.count ?? 1);
+
+/** The weight for one hand, for the chart: the average when the two differ. */
+const perHand = (s: SetEntry): number | undefined => (s.weight != null && s.weight2 != null ? (s.weight + s.weight2) / 2 : s.weight);
 
 /**
  * Load moved by one set: weight × implements × reps. Zero when it is not a weighted set, or when the
  * weight is help taken off a body weight exercise (below 0).
  */
-export const setVolume = (s: Pick<SetEntry, 'weight' | 'reps' | 'count'>): number =>
-  Math.max(0, s.weight ?? 0) * (s.count ?? 1) * (s.reps ?? 0);
+export const setVolume = (s: Pick<SetEntry, 'weight' | 'weight2' | 'reps' | 'count'>): number =>
+  Math.max(0, liftedWeight(s) ?? 0) * (s.reps ?? 0);
 
 export function formatSet(s: SetEntry, measure: ShownAs): string {
   switch (measure) {
@@ -417,19 +424,19 @@ export function formatSet(s: SetEntry, measure: ShownAs): string {
       if (s.reps == null) return '';
       return s.weight ? `${bodyText(s.weight, s.count)} × ${s.reps}` : `${s.reps}`;
     case 'weight_reps':
-      if (s.weight != null && s.reps != null) return `${formatWeight(s.weight, s.count)} × ${s.reps}`;
+      if (s.weight != null && s.reps != null) return `${formatWeight(s.weight, s.count, s.weight2)} × ${s.reps}`;
       if (s.reps != null) return `${s.reps} reps`;
-      return s.weight != null ? formatWeight(s.weight, s.count) : '';
+      return s.weight != null ? formatWeight(s.weight, s.count, s.weight2) : '';
     case 'reps':
       return s.reps != null ? `${s.reps}` : '';
     case 'rounds':
-      return s.reps != null ? `${s.reps} rounds${s.weight != null ? ` @ ${formatWeight(s.weight, s.count)}` : ''}` : '';
+      return s.reps != null ? `${s.reps} rounds${s.weight != null ? ` @ ${formatWeight(s.weight, s.count, s.weight2)}` : ''}` : '';
     case 'time':
       return s.seconds != null ? formatSeconds(s.seconds) : '';
     case 'distance':
       return [
         s.metres != null ? `${trim(s.metres)} m` : '',
-        s.weight != null ? formatWeight(s.weight, s.count) : '',
+        s.weight != null ? formatWeight(s.weight, s.count, s.weight2) : '',
         s.seconds != null ? formatSeconds(s.seconds) : '',
       ]
         .filter(Boolean)
@@ -450,7 +457,7 @@ export const totalRounds = (sets: SetEntry[]): number => sets.reduce((a, s) => a
 /** Compact one-line summary: "60 kg × 8, 8, 7" when the weight is constant. */
 export function summariseSets(sets: SetEntry[], measure: ShownAs): string {
   const rows = shownRows(sets, measure);
-  const weightText = (r: SetEntry) => (measure === 'bodyweight' ? bodyText(r.weight, r.count) : formatWeight(r.weight!, r.count));
+  const weightText = (r: SetEntry) => (measure === 'bodyweight' ? bodyText(r.weight, r.count) : formatWeight(r.weight!, r.count, r.weight2));
   if (!rows.length) return '';
   // Sides logged apart read as left/right pairs: "16 kg × 8/7, 8/8 (L/R)".
   if (rows.some((r) => r.side)) {
@@ -458,11 +465,11 @@ export function summariseSets(sets: SetEntry[], measure: ShownAs): string {
     const nos = [...new Set(rows.map((r) => r.setNo))].sort((a, b) => a - b);
     const pairs = nos.map((n) => `${value(rows.find((r) => r.setNo === n && r.side === 'L'))}/${value(rows.find((r) => r.setNo === n && r.side === 'R'))}`);
     const w = rows[0].weight;
-    const sameWeight = w != null && rows.every((r) => r.weight === w && r.reps != null);
+    const sameWeight = w != null && rows.every((r) => r.weight === w && r.weight2 === rows[0].weight2 && r.reps != null);
     return `${sameWeight ? `${weightText(rows[0])} × ` : ''}${pairs.join(', ')} (L/R)`;
   }
   if (measure === 'weight_reps' || measure === 'bodyweight') {
-    const weights = new Set(rows.map((r) => `${r.count ?? 1}:${r.weight}`));
+    const weights = new Set(rows.map((r) => `${r.count ?? 1}:${r.weight}:${r.weight2 ?? ''}`));
     if (weights.size === 1 && rows[0].weight != null && rows.every((r) => r.reps != null)) {
       return `${weightText(rows[0])} × ${rows.map((r) => r.reps).join(', ')}`;
     }
@@ -484,7 +491,7 @@ export function chartValue(sets: SetEntry[], measure: Measure): number | undefin
   };
   switch (measure) {
     case 'weight_reps':
-      return pick((s) => s.weight) ?? sum((s) => s.reps);
+      return pick(perHand) ?? sum((s) => s.reps);
     case 'reps':
     case 'rounds':
       return sum((s) => s.reps);

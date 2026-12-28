@@ -148,6 +148,12 @@ export const NO_FILTER: Filter = { kit: [], muscles: [], groups: [] };
 export const isFiltering = (f: Filter): boolean => !!(f.kit.length || f.muscles.length || f.groups.length);
 
 /**
+ * Whether a list is held to the equipment you have. Browsing is, but a typed search looks through every
+ * exercise until equipment or a place is picked.
+ */
+export const heldToKit = (needle: string, f: Filter): boolean => !needle || !!f.place || f.kit.length > 0;
+
+/**
  * Whether an exercise uses something that was picked. Barbell finds the bench press as well as the
  * deadlift; whether there is a bench to do it on is for the places' own lists to say. Exercises that
  * need nothing show when "No equipment" is picked.
@@ -157,6 +163,9 @@ export function usesAny(e: Exercise, kit: KitChoice[]): boolean {
   const needs = needsOf(e);
   return needs.length ? needs.some((k) => kit.includes(k)) : kit.includes('none');
 }
+
+/** What a family of exercises is called, when no single name says it: a farmer's or rack carry is a loaded carry. */
+const familyOf = (e: Exercise): string[] => (/\bcarry\b/i.test(e.name) || /\bcarry\b/i.test(builtInFor(e)?.name ?? '') ? ['Loaded carry', 'Loaded carries'] : []);
 
 /** What was typed, found in the name first, then in its other names, kit and body parts. 0 is no match. */
 function searchRank(e: Exercise, typed: string[]): number {
@@ -168,8 +177,11 @@ function searchRank(e: Exercise, typed: string[]): number {
   const twin = builtInFor(e);
   // Typed in full, another name is as good as its own: "press-up" is the push-up.
   if (twin?.otherNames.some((n) => nameKey(n) === typed.join(' '))) return 4;
+  // By what its family is called, ahead of a chance match in another name.
+  const family = familyOf(e);
+  if (family.length && inAll(nameKey(family.join(' ')))) return 2;
   const { main } = worksOf(e);
-  const more = [e.name, ...(twin ? [twin.name, ...twin.otherNames] : []), ...needsOf(e).map(equipmentLabel), ...main.map(muscleLabel)];
+  const more = [e.name, ...(twin ? [twin.name, ...twin.otherNames] : []), ...family, ...needsOf(e).map(equipmentLabel), ...main.map(muscleLabel)];
   return inAll(nameKey(more.join(' '))) ? 1 : 0;
 }
 

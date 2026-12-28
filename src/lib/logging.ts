@@ -4,10 +4,12 @@ import { bodyText, usesBodyWeight, type ShownAs } from './bodyweight';
 import { lightItem } from './deload';
 import { needsOf } from './equipment';
 import { isStraight, savesAs } from './method';
+import { isPair } from './weights';
 import { BODY_WEIGHT_KEY } from './stats';
 
 export type NumKey = 'weight' | 'reps' | 'seconds' | 'metres';
-export type SetValues = Partial<Record<NumKey, number | undefined>>;
+/** What a set holds. `weight2` is the other hand's weight, only when the two differ. */
+export type SetValues = Partial<Record<NumKey | 'weight2', number | undefined>>;
 
 export interface Column {
   key: NumKey;
@@ -245,7 +247,7 @@ export function compactSet(s: SetValues, measure: ShownAs): string {
       if (s.reps == null) return '';
       return s.weight ? `${bodyText(s.weight)} × ${s.reps}` : String(s.reps);
     case 'weight_reps':
-      if (s.weight != null && s.reps != null) return `${trim(s.weight)} × ${s.reps}`;
+      if (s.weight != null && s.reps != null) return `${trim(s.weight)}${s.weight2 != null ? ` + ${trim(s.weight2)}` : ''} × ${s.reps}`;
       if (s.reps != null) return String(s.reps);
       return s.weight != null ? `${trim(s.weight)} kg` : '';
     case 'reps':
@@ -290,9 +292,11 @@ export async function saveSet(
       at: Date.now(),
     };
     // A pair of bells is twice the load: keep the count beside the per-bell weight.
-    const count = loadCount(item.load);
+    const count = loadCount(item.load) ?? (isPair(exercise, item) ? 2 : undefined);
     if (next.weight != null && count) next.count = count;
     else delete next.count;
+    // The other hand is kept only when it differs.
+    if (next.count !== 2 || next.weight2 == null || next.weight2 === next.weight) delete next.weight2;
     if (hasValue(next)) await db.sets.put(next);
     else await db.sets.delete(id);
   });

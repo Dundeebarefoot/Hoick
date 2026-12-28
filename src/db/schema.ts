@@ -3,6 +3,7 @@ import dexieCloud from 'dexie-cloud-addon';
 import { SYNC_URL } from '../sync';
 import { guessCategory, type ExerciseCategory } from '../lib/categories';
 import { guessActivity, guessSpaceIcon, type ActivityKey, type ExercisePictureKey, type SpaceIconKey } from '../lib/activities';
+import type { OwnedWeights } from '../lib/weights';
 import type { EquipmentKey } from '../lib/equipment';
 import type { Movement } from '../lib/movement';
 import type { Muscle } from '../lib/muscles';
@@ -33,6 +34,8 @@ export interface Space {
    * means bodyweight only.
    */
   equipment?: EquipmentKey[];
+  /** The sizes of kettlebell and dumbbell there, and how many of each. Optional, not indexed. */
+  weights?: OwnedWeights;
   /**
    * Not somewhere you train at the moment: its equipment stops counting towards the exercises you
    * are shown. Optional and not indexed, so it needed no new database version.
@@ -290,6 +293,11 @@ export interface SetEntry {
   note?: string;
   /** How many implements the weight is per: 2 for a pair of 16 kg kettlebells. */
   count?: number;
+  /**
+   * The weight in the other hand, when a pair is not the same: 16 in one and 20 here. `count` is
+   * then 2. Optional, not indexed.
+   */
+  weight2?: number;
   /**
    * For a body weight exercise: the body weight in Profile when the set was logged, so changing
    * the setting later does not rewrite it. `weight` is then what was added (below 0 for a band).

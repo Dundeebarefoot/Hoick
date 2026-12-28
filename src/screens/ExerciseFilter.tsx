@@ -51,6 +51,8 @@ export function ExerciseFilter({
   startOpen?: boolean;
 }) {
   const [open, setOpen] = useState<'body' | 'kit' | undefined>(startOpen ? 'body' : undefined);
+  // With a place picked, that is usually choice enough: its equipment is folded away under one row.
+  const [more, setMore] = useState(value.kit.length > 0);
   const offer = (k: EquipmentKey) => !have || have.includes(k) || value.kit.includes(k);
   const kitGroups: ChoiceGroup<KitChoice>[] = [
     { label: 'No equipment', keys: ['none'] },
@@ -92,10 +94,21 @@ export function ExerciseFilter({
             <div key="kit">
               {where.length > 1 && (
                 <div className="filter-places">
-                  <Chips options={where.map((p) => p.id)} value={place?.id} onChange={(id) => onChange({ ...value, place: id })} label={(id) => where.find((p) => p.id === id)!.name} />
+                  <Chips options={where.map((p) => p.id)} value={place?.id} onChange={(id) => {
+                    setMore(false);
+                    onChange({ ...value, place: id });
+                  }} label={(id) => where.find((p) => p.id === id)!.name} />
                 </div>
               )}
-              <GroupedChoices<KitChoice> groups={kitGroups} value={value.kit} label={kitLabel} onChange={(k) => onChange({ ...value, kit: k })} />
+              {place && where.length > 1 && (
+                <button type="button" className="row choice-row" aria-expanded={more} onClick={() => setMore(!more)}>
+                  <span className="title grow">Equipment here</span>
+                  <span className={`chev${more ? ' open' : ''}`}>{Icon.chevDown}</span>
+                </button>
+              )}
+              {(more || !place || where.length < 2) && (
+                <GroupedChoices<KitChoice> groups={kitGroups} value={value.kit} label={kitLabel} onChange={(k) => onChange({ ...value, kit: k })} />
+              )}
             </div>
           )}
           {picked.length > 0 && (
@@ -114,7 +127,7 @@ export function KitLine({ showAll, heldBack, onToggle }: { showAll: boolean; hel
   if (!showAll && !heldBack) return null;
   return (
     <button type="button" className="kit-filter" onClick={onToggle}>
-      {showAll ? 'Only what I have equipment for' : `${heldBack} more need other equipment`}
+      {showAll ? 'Only what I have equipment for' : `Show ${heldBack} that ${heldBack === 1 ? 'needs' : 'need'} other equipment`}
     </button>
   );
 }

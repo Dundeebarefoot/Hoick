@@ -13,6 +13,8 @@ export interface LoggedSet {
   setNo: number;
   side?: Side;
   weight?: number;
+  /** The other hand's, when the two differ. */
+  weight2?: number;
 }
 
 /** Last time's set for a slot: the same set and side, else the same set, else last time's final set. */
@@ -26,23 +28,29 @@ export function lastTimeSet<T extends LoggedSet>(last: readonly T[] | undefined,
 }
 
 /**
- * The weight to offer for set `setNo` (and side).
+ * The weight to offer for set `setNo` (and side), with the other hand's when the two differ.
  * - `last`: last time's sets of this exercise (empty or undefined if none);
  * - `today`: the sets already logged in this session for this exercise;
  * - `plan`: the routine's load as a number, used when there is no last time.
  */
-export function expectedWeight(
+export function expectedLoad(
   setNo: number,
   side: Side | undefined,
   last: readonly LoggedSet[] | undefined,
   today: readonly LoggedSet[],
   plan: number | undefined,
-): number | undefined {
-  const suggested = (n: number, s?: Side) => lastTimeSet(last, n, s)?.weight ?? plan;
+): { weight?: number; weight2?: number } {
+  const suggested = (n: number, s?: Side) => {
+    const prev = lastTimeSet(last, n, s);
+    return prev?.weight != null ? { weight: prev.weight, weight2: prev.weight2 } : { weight: plan };
+  };
   // The latest set logged today before this one, on the same side if there is one.
   const earlier = today
     .filter((e) => e.setNo < setNo && e.weight != null)
     .sort((a, b) => b.setNo - a.setNo || Number(b.side === side) - Number(a.side === side))[0];
-  if (earlier && earlier.weight !== suggested(earlier.setNo, earlier.side)) return earlier.weight;
+  if (earlier) {
+    const was: LoggedSet = { setNo, ...suggested(earlier.setNo, earlier.side) };
+    if (earlier.weight !== was.weight || earlier.weight2 !== was.weight2) return { weight: earlier.weight, weight2: earlier.weight2 };
+  }
   return suggested(setNo, side);
 }

@@ -2,11 +2,11 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent, type React
 import { Link, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Exercise, type ExerciseMethod, type Routine, type RoutineItem, type SetEntry, type Side, type Space, type Workout } from '../db/schema';
-import { describeParts, formatSeconds, hasValue, lastNotes, lastTime, loadCount, methodIn, straightIn, type LastTime, loadNumber, repsNumber, targetMetres, targetSeconds } from '../db/queries';
+import { describeParts, formatSeconds, formatWeight, hasValue, lastNotes, lastTime, loadCount, methodIn, straightIn, type LastTime, loadNumber, repsNumber, targetMetres, targetSeconds } from '../db/queries';
 import { isoDate, niceDate } from '../lib/dates';
 import { countdownPhases } from '../lib/timer';
 import { attachedFormat, lightWeight } from '../lib/deload';
-import { expectedWeight, lastTimeSet } from '../lib/nextSet';
+import { expectedLoad, lastTimeSet } from '../lib/nextSet';
 import { attachedTimer } from '../lib/exerciseTimer';
 import { buildWorkoutContext } from '../lib/claude';
 import {
@@ -37,7 +37,6 @@ import {
   writeBack,
   type Column,
   type ListChange,
-  type NumKey,
   type SetValues,
 } from '../lib/logging';
 import { attachTimer, deleteWorkout, getSetting, setSetting, useAskClaude, useCheckArea, useHasClaude } from '../actions';
@@ -78,6 +77,8 @@ import { clearMethodRun, dropMethodRun, endMethodRun, startMethodRun, useMethodR
 import { checkFor } from '../lib/check';
 import { BODY_WEIGHT_KEY } from '../lib/stats';
 import { bodyText, shownAs } from '../lib/bodyweight';
+import { needsOf } from '../lib/equipment';
+import { isPair, ownedFor, sizesFor, stepSize } from '../lib/weights';
 import { displayColour } from '../lib/colours';
 import { paperStyle } from '../lib/paper';
 import { whatFollows, type AfterSet } from '../lib/afterSet';
@@ -164,6 +165,8 @@ function LineStepper({
   name,
   value,
   body,
+  hand,
+  times,
   onType,
   onBump,
 }: {
@@ -172,10 +175,14 @@ function LineStepper({
   value: number | undefined;
   /** A body weight exercise: the weight is added to the body's. */
   body?: { total?: number };
+  /** With a different weight in each hand: which one this is. */
+  hand?: string;
+  /** How many of this weight there are, shown before it: "2 × 16 kg". */
+  times?: number;
   onType: (v: number | undefined) => void;
   onBump: (by: number) => void;
 }) {
-  const word = col.label.toLowerCase();
+  const word = `${col.label.toLowerCase()}${hand ? `, ${hand}` : ''}`;
   const bump = (by: number) => {
     commitTyping();
     onBump(by);
@@ -200,7 +207,10 @@ function LineStepper({
           {body.total != null && <small>{body.total} kg in all</small>}
         </div>
       ) : (
-        <NumInput className="line-value" ariaLabel={`${name} ${col.label}`} value={value} placeholder="0" unit={col.unit} onCommit={onType} />
+        <div className="line-middle">
+          {times && <span className="times">{times} ×</span>}
+          <NumInput className="line-value" ariaLabel={`${name} ${col.label}${hand ? `, ${hand}` : ''}`} value={value} placeholder="0" unit={col.unit} onCommit={onType} />
+        </div>
       )}
       <button type="button" className="line-pm" aria-label={`More ${word}`} onClick={() => bump(col.step)}>
         {Icon.plus}
@@ -385,6 +395,12 @@ export function FocusExercise({
   const bodySetting = useLiveQuery(() => getSetting<number>(BODY_WEIGHT_KEY), []);
   // The large number (reps, usually) and the small lines under it (the weight, usually).
   const hero = heroColumn(cols);
+  // A weight in each hand (double kettlebells): the same in both, or `weight2` for the other hand.
+  const pair = cols.some((c) => c.key === 'weight') && isPair(exercise, item);
+  const keys: (keyof SetValues)[] = [...cols.map((c) => c.key), ...(pair ? (['weight2'] as const) : [])];
+  // The sizes this place has, when they are listed: − and + then go from one to the next.
+  const place = useLiveQuery(() => db.spaces.get(workout.spaceId), [workout.spaceId]);
+  const owned = ownedFor(needsOf(exercise), place?.weights);
   const lines = cols.filter((c) => c !== hero);
   /** An AMRAP's taps count reps (or rounds); a distance or time is typed at the end. */
   const countsReps = hero.key === 'reps';
@@ -407,16 +423,18 @@ export function FocusExercise({
   // What a set is expected to be: the plan's own target for that set if it has one (a ladder's
   // rung, or a straight ladder's total), else the same set last time, else last time's final set,
   // else the plan. A weight changed earlier today carries into the sets after it
-  // (`expectedWeight`, src/lib/nextSet.ts).
+  // (`expectedLoad`, src/lib/nextSet.ts).
   const expected = (s: Slot): SetValues => {
     // One round of the clock is one round of the exercise, whatever was saved last time.
     if (clockRounds) return { reps: 1 };
     const prev = lastTimeSet(last?.sets, s.setNo, s.side);
     // In a deload week, a share of the usual weight (`src/lib/deload.ts`).
     const light = <T extends number | undefined>(kg: T) => (kg != null && workout.deload ? lightWeight(kg, workout.deload) : kg);
-    const before = last?.sets.map((x) => ({ ...x, weight: light(x.weight) }));
+    const before = last?.sets.map((x) => ({ ...x, weight: light(x.weight), weight2: light(x.weight2) }));
+    const load = expectedLoad(s.setNo, s.side, before, entries.filter(hasValue), light(bw ? plannedAdded(item.load) : loadNumber(item.load)));
     return {
-      weight: expectedWeight(s.setNo, s.side, before, entries.filter(hasValue), light(bw ? plannedAdded(item.load) : loadNumber(item.load))) ?? (bw ? 0 : undefined),
+      weight: load.weight ?? (bw ? 0 : undefined),
+      weight2: load.weight2,
       reps: (straight ? ladderTotal(item.rungs!, item.eachSide) : item.repsBySet?.[s.setNo - 1]) ?? prev?.reps ?? repsNumber(item.reps),
       seconds: prev?.seconds ?? targetSeconds(item.reps),
       metres: prev?.metres ?? targetMetres(item.reps),
@@ -427,7 +445,7 @@ export function FocusExercise({
     // An ended AMRAP offers the reps tapped as its total, to correct before Log.
     const base = slotLogged(s) ?? (ended && s.setNo === 1 ? amrapValues(ended.values, ended.total, countsReps) : expected(s));
     const out: SetValues = {};
-    for (const c of cols) out[c.key] = base[c.key];
+    for (const key of keys) out[key] = base[key];
     return { ...out, ...edits };
   };
   const vals = slot ? valuesFor(slot, draft[slotKey]) : {};
@@ -436,19 +454,35 @@ export function FocusExercise({
   const total = bodyNow ? round2(bodyNow + (vals.weight ?? 0) * (loadCount(item.load) ?? 1)) : undefined;
   const body = bw ? { total } : undefined;
   /** The least a value can be: an added weight goes below 0 for a band, to minus the body weight. */
-  const least = (key: NumKey) => (bw && key === 'weight' ? -(bodyNow ?? 300) : 0);
+  const least = (key: keyof SetValues) => (bw && key === 'weight' ? -(bodyNow ?? 300) : 0);
 
-  const type = (key: NumKey, v: number | undefined) => {
+  const type = (key: keyof SetValues, v: number | undefined) => {
     if (!slot) return;
     const kept = v == null ? v : Math.max(least(key), v);
     setDraft((d) => ({ ...d, [slotKey]: { ...d[slotKey], [key]: kept } }));
   };
-  const bump = (key: NumKey, by: number) => {
+  /** One tap of − or +: the next size this place has, else by the step. */
+  const stepped = (key: keyof SetValues, now: SetValues, by: number): number => {
+    const from = now[key] ?? 0;
+    if (!owned || (key !== 'weight' && key !== 'weight2')) return round2(from + by);
+    const sizes = sizesFor(owned, { pair: pair && now.weight2 == null, other: now[key === 'weight' ? 'weight2' : 'weight'] });
+    return stepSize(sizes, from, by > 0);
+  };
+  /** Same in each hand ↔ different. The other hand starts a size up (or down, at the heaviest). */
+  const setUneven = (on: boolean) => {
+    if (!slot) return;
+    setDraft((d) => {
+      const { weight = 0 } = valuesFor(slot, d[slotKey]);
+      const sizes = owned ? sizesFor(owned) : [];
+      const up = stepSize(sizes, weight, true);
+      return { ...d, [slotKey]: { ...d[slotKey], weight2: on ? (up !== weight ? up : stepSize(sizes, weight, false)) : undefined } };
+    });
+  };
+  const bump = (key: keyof SetValues, by: number) => {
     if (!slot) return;
     // Read the latest draft inside the update, so a value typed a moment ago is the starting point.
     setDraft((d) => {
-      const from = valuesFor(slot, d[slotKey])[key] ?? 0;
-      return { ...d, [slotKey]: { ...d[slotKey], [key]: Math.max(least(key), round2(from + by)) } };
+      return { ...d, [slotKey]: { ...d[slotKey], [key]: Math.max(least(key), stepped(key, valuesFor(slot, d[slotKey]), by)) } };
     });
   };
 
@@ -494,7 +528,7 @@ export function FocusExercise({
       return;
     }
     const fill: SetValues = {};
-    for (const c of cols) fill[c.key] = vals[c.key];
+    for (const key of keys) fill[key] = vals[key];
     if (amrap) {
       // The total is the exercise's one set; logging it again corrects it. No rest follows.
       await saveAmrap(workout.id, item.id, fill, pin);
@@ -547,7 +581,7 @@ export function FocusExercise({
     for (const s of slots.filter((x) => !slotLogged(x))) {
       const v = expected(s);
       const fill: SetValues = {};
-      for (const c of cols) if (v[c.key] != null) fill[c.key] = v[c.key];
+      for (const key of keys) if (v[key] != null) fill[key] = v[key];
       if (Object.keys(fill).length) await saveSet(workout, item, exercise, s.setNo, fill, s.side);
     }
     setDraft({});
@@ -769,6 +803,48 @@ export function FocusExercise({
     );
   }
 
+  // The small lines under the large number. A pair of weights has a switch for a different one in each hand.
+  const lineSteppers = lines.map((c) => {
+    const uneven = pair && c.key === 'weight' && vals.weight2 != null;
+    const stepper = (key: keyof SetValues, hand?: string) => (
+      <LineStepper
+        key={`${slotKey}:${key}`}
+        body={body}
+        col={c}
+        name={exercise.name}
+        hand={hand}
+        times={pair && !uneven && c.key === 'weight' ? 2 : undefined}
+        value={vals[key]}
+        onType={(v) => type(key, v)}
+        onBump={(by) => bump(key, by)}
+      />
+    );
+    if (!pair || c.key !== 'weight') return stepper(c.key);
+    return (
+      <div key={`${slotKey}:pair`} className="pair-weight">
+        {stepper('weight', uneven ? 'one hand' : undefined)}
+        {uneven && stepper('weight2', 'other hand')}
+        <button
+          type="button"
+          role="switch"
+          aria-checked={uneven}
+          aria-label="Different weight in each hand"
+          className="uneven"
+          onClick={() => {
+            commitTyping();
+            setUneven(!uneven);
+          }}
+        >
+          <span className="bells" aria-hidden="true">
+            <i />
+            <i />
+          </span>
+          {uneven ? 'Different' : 'Same'}
+        </button>
+      </div>
+    );
+  });
+
   /** What each round is done at, small: "15 reps · 24 kg". */
   const roundWhat = (v: SetValues) =>
     [hero, ...lines]
@@ -777,6 +853,7 @@ export function FocusExercise({
         if (n == null || (bw && c.key === 'weight' && !n)) return '';
         if (bw && c.key === 'weight') return bodyText(n);
         if (c.key === 'seconds') return fmtDuration(n);
+        if (c.key === 'weight') return formatWeight(n, pair ? 2 : loadCount(item.load), v.weight2);
         return `${n} ${c.key === 'reps' ? (exercise.measure === 'rounds' ? (n === 1 ? 'round' : 'rounds') : 'reps') : c.unit}`;
       })
       .filter(Boolean)
@@ -930,7 +1007,7 @@ export function FocusExercise({
   const startRun = () => {
     if (!method || !firstOpen) return;
     const fill: SetValues = {};
-    for (const c of cols) fill[c.key] = vals[c.key];
+    for (const key of keys) fill[key] = vals[key];
     // Not a number left over from correcting one round: every round of the run saves 1.
     if (clockRounds) fill.reps = 1;
     if (!cols.some((c) => fill[c.key] != null)) {
@@ -968,7 +1045,7 @@ export function FocusExercise({
     /** Start the AMRAP at the weight shown; what was shown is offered again at the end. */
     const startAmrap = () => {
       const fill: SetValues = {};
-      for (const c of cols) fill[c.key] = vals[c.key];
+      for (const key of keys) fill[key] = vals[key];
       startMethodRun(timer, {
         workoutId: workout.id,
         itemId: item.id,
@@ -1016,17 +1093,7 @@ export function FocusExercise({
                 <span className="cap-clock">{formatSeconds(amrap.seconds)}</span>
                 <span className="hero-word">time cap</span>
               </div>
-              {lines.map((c) => (
-                <LineStepper
-                  key={`${slotKey}:${c.key}`}
-                  body={body}
-                  col={c}
-                  name={exercise.name}
-                  value={vals[c.key]}
-                  onType={(v) => type(c.key, v)}
-                  onBump={(by) => bump(c.key, by)}
-                />
-              ))}
+              {lineSteppers}
             </div>
           ) : done ? (
             <div className="all-done">
@@ -1046,17 +1113,7 @@ export function FocusExercise({
                 onType={(v) => type(hero.key, v)}
                 onBump={(by) => bump(hero.key, by)}
               />
-              {lines.map((c) => (
-                <LineStepper
-                  key={`${slotKey}:${c.key}`}
-                  body={body}
-                  col={c}
-                  name={exercise.name}
-                  value={vals[c.key]}
-                  onType={(v) => type(c.key, v)}
-                  onBump={(by) => bump(c.key, by)}
-                />
-              ))}
+              {lineSteppers}
             </div>
           )}
           </div>
@@ -1207,17 +1264,7 @@ export function FocusExercise({
                 onBump={(by) => bump(hero.key, by)}
               />
             )}
-            {lines.map((c) => (
-              <LineStepper
-                key={`${slotKey}:${c.key}`}
-                body={body}
-                col={c}
-                name={exercise.name}
-                value={vals[c.key]}
-                onType={(v) => type(c.key, v)}
-                onBump={(by) => bump(c.key, by)}
-              />
-            ))}
+            {lineSteppers}
           </div>
         ) : (
           <div className="all-done">

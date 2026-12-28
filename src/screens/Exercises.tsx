@@ -15,7 +15,7 @@ import { buildExerciseContext } from '../lib/claude';
 import { loggedLine } from '../lib/method';
 import { shortOf } from '../lib/shortfall';
 import { getMyKit, ownExercise, useAskClaude, useHasClaude } from '../actions';
-import { builtInById, builtInFor, findExercises, isBuiltIn, isFiltering, wholeLibrary, worksOf } from '../lib/library';
+import { builtInById, builtInFor, findExercises, isBuiltIn, isFiltering, heldToKit, wholeLibrary, worksOf } from '../lib/library';
 import { MUSCLE_KEYS, muscleLabel, muscleList } from '../lib/muscles';
 import { ExerciseFilter, ExerciseRows, KitLine, SomeRows, useFilter } from './ExerciseFilter';
 import { CATEGORIES, CATEGORY_LABEL, categoryOf, guessCategory, type ExerciseCategory } from '../lib/categories';
@@ -63,7 +63,8 @@ export function ExerciseList() {
   const places = useLiveQuery(() => db.spaces.orderBy('order').toArray(), []);
   // Only what you have the equipment for: at the place picked in the filter, else across your places.
   const have = useMemo(() => kitOf(places?.find((p) => p.id === filter.place)) ?? mine ?? ASSUMED_KIT, [places, filter.place, mine]);
-  const exercises = useMemo(() => (showAll ? everything : everything.filter((e) => !missingFrom(e, have).length)), [everything, have, showAll]);
+  const held = !showAll && heldToKit(needle, filter);
+  const exercises = useMemo(() => (held ? everything.filter((e) => !missingFrom(e, have).length) : everything), [everything, have, held]);
   const found = useMemo(() => findExercises(exercises, needle, filter), [exercises, needle, filter]);
   const heldBack = useMemo(() => {
     if (exercises === everything) return 0;
@@ -141,7 +142,7 @@ export function ExerciseList() {
           );
         })
       )}
-      <KitLine showAll={showAll} heldBack={heldBack} onToggle={toggleAll} />
+      <KitLine showAll={showAll && heldToKit(needle, filter)} heldBack={heldBack} onToggle={toggleAll} />
     </Page>
   );
 }

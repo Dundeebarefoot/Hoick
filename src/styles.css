@@ -2408,6 +2408,99 @@ button {
   color: var(--muted);
 }
 
+/* "2 ×" before a pair's weight, and which hand it is when they differ. */
+.line-middle {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+}
+
+.line-middle .times {
+  font-size: var(--text-heading);
+  color: var(--muted);
+}
+
+.line-middle .times + .line-value {
+  min-width: 80px;
+}
+
+.line-middle .times + .line-value input {
+  width: 3ch;
+}
+
+/* A weight in each hand: one line, or two when they differ, with the switch under them. */
+.pair-weight {
+  display: grid;
+  justify-items: center;
+  gap: var(--sp-2);
+}
+
+.uneven {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--tap);
+  padding: 0 var(--sp-3);
+  border: 0;
+  background: none;
+  font-size: var(--text-small);
+  color: var(--muted);
+}
+
+/* Two weights: the same size, or one larger. */
+.bells {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.bells i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.uneven[aria-checked='true'] .bells i:first-child {
+  width: 8px;
+  height: 8px;
+}
+
+/* The sizes of kettlebell or dumbbell a place has. */
+.owned {
+  display: grid;
+  gap: var(--sp-2);
+  width: 100%;
+}
+
+.owned-line {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  color: var(--ink);
+}
+
+.owned-line .grow {
+  font-size: var(--text-small);
+  color: var(--muted);
+}
+
+.owned-add {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.owned-add input {
+  width: 110px;
+}
+
 /* A body weight exercise: "Body weight", what is added, and the total. */
 .body-value {
   display: grid;
@@ -4154,6 +4247,33 @@ button {
   color: var(--muted);
 }
 
+/* Adding your own exercise: a small + in the bottom right corner of the list. */
+.new-exercise {
+  position: fixed;
+  right: max(var(--sp-4), calc(50vw - 304px));
+  bottom: calc(env(safe-area-inset-bottom) + 76px);
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.14);
+}
+
+.sheet .new-exercise {
+  bottom: calc(env(safe-area-inset-bottom) + var(--sp-4));
+}
+
+.new-exercise.in-panel {
+  right: var(--sp-3);
+  bottom: var(--sp-3);
+}
+
 /* ── Wide windows: a tab rail on the left, dialogs in the middle ── */
 @media (min-width: 960px) {
   :root {
@@ -4184,6 +4304,11 @@ button {
 
   .nav a.active {
     background: var(--surface-2);
+  }
+
+  .new-exercise:not(.in-panel) {
+    right: calc(50vw - var(--rail) / 2 - 304px);
+    bottom: var(--sp-5);
   }
 
   /* The ordinary screens stay a phone-width column, centred in the space right of the rail. */

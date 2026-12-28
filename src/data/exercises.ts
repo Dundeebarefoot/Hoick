@@ -591,7 +591,129 @@ Plate woodchop | obliques | abs, shoulders | 1
 Plate ground-to-overhead | glutes, shoulders | hams, quads, cardio
 Plate push | quads, glutes | calves, cardio | dist
 Plate overhead lunge | quads, glutes | shoulders, abs | 1
-Tib bar raise | shins | | | Tibialis bar raise
+`,
+  },
+
+  /* ── Miscellaneous: odd pieces some people have ── */
+  {
+    kit: 'tibbar',
+    movement: 'legs',
+    list: `
+Tib bar raise | shins | | | Tibialis bar raise; Tib bar
+Single-leg tib bar raise | shins | | 1
+Seated tib bar raise | shins
+`,
+  },
+  {
+    kit: 'footweights',
+    movement: 'legs',
+    list: `
+Foot weight knee raise | hipflex | abs, quads | 1 | Weighted hip flexor raise; Weighted standing knee raise
+Foot weight leg extension | quads | | 1
+Foot weight hamstring curl | hams | calves | 1 | Foot weight leg curl
+Foot weight tibialis raise | shins | | 1 | Foot weight tib raise
+Foot weight straight-leg raise | hipflex, quads | abs | 1
+Foot weight hip abduction | outer | glutes | 1
+Foot weight hip adduction | inner | | 1
+Foot weight kickback | glutes | hams | 1
+`,
+  },
+  {
+    kit: 'footweights',
+    movement: 'core',
+    list: `
+Foot weight hanging knee raise | abs, hipflex | forearms | +pullup
+`,
+  },
+  {
+    kit: 'ankleweights',
+    movement: 'legs',
+    list: `
+Ankle weight side leg raise | outer | glutes | 1
+Ankle weight kickback | glutes | hams | 1
+Ankle weight leg extension | quads | | 1
+Ankle weight hamstring curl | hams | calves | 1
+Ankle weight marching | hipflex | abs, quads | time
+`,
+  },
+  {
+    kit: 'vest',
+    movement: 'push',
+    list: `
+Weighted vest push-up | chest, triceps | shoulders, abs | reps bw
+Weighted vest dip | chest, triceps | shoulders | reps bw +dipbars
+`,
+  },
+  {
+    kit: 'vest',
+    movement: 'pull',
+    list: `
+Weighted vest pull-up | lats | biceps, upback, forearms | reps bw +pullup
+`,
+  },
+  {
+    kit: 'vest',
+    movement: 'legs',
+    list: `
+Weighted vest squat | quads, glutes | hams, abs | reps bw
+Weighted vest lunge | quads, glutes | hams, abs | reps bw 1
+Weighted vest step-up | quads, glutes | hams, calves | reps bw 1 +box
+`,
+  },
+  {
+    kit: 'vest',
+    movement: 'other',
+    list: `
+Weighted vest walk | cardio, glutes | calves, abs | dist
+`,
+  },
+  {
+    kit: 'gripper',
+    movement: 'other',
+    list: `
+Grip trainer squeeze | forearms | | 1 reps | Hand gripper; Gripper close
+Grip trainer hold | forearms | | 1 time
+`,
+  },
+  {
+    kit: 'wristroller',
+    movement: 'other',
+    list: `
+Wrist roller up | forearms | shoulders | | Wrist roller; Wrist roller flexion
+Wrist roller down | forearms | shoulders | | Reverse wrist roller; Wrist roller extension
+`,
+  },
+  {
+    kit: 'neckharness',
+    movement: 'other',
+    list: `
+Neck harness extension | neck | traps
+Neck harness flexion | neck
+`,
+  },
+  {
+    kit: 'slantboard',
+    movement: 'legs',
+    list: `
+Slant board squat | quads | glutes, calves | reps bw | Heel-elevated squat on a slant board
+Slant board split squat | quads | glutes, hams | reps bw 1
+Slant board step-down | quads | glutes, calves | reps bw 1 | Poliquin step-down
+`,
+  },
+  {
+    kit: 'slantboard',
+    movement: 'mobility',
+    list: `
+Slant board calf stretch | calves | | time
+`,
+  },
+  {
+    kit: 'balanceboard',
+    movement: 'legs',
+    list: `
+Balance board stand | calves, shins | abs | time | Wobble board stand
+Balance board squat | quads, glutes | calves, abs | reps bw
+Single-leg balance board stand | calves, shins | outer | 1 time
 `,
   },
 
@@ -1092,7 +1214,7 @@ Machine triceps extension | triceps
 Machine row | upback, lats | biceps, traps | | Seated machine row
 Machine high row | lats, upback | biceps
 Chest-supported T-bar row | upback, lats | biceps, traps | | T-bar row machine
-Machine pulldown | lats | biceps, upback | | Plate-loaded pulldown
+Machine pulldown | lats | biceps, upback
 Machine pullover | lats | chest, triceps
 Assisted pull-up machine | lats | biceps, upback | | Machine-assisted pull-up
 Reverse pec deck | shoulders, upback | traps | | Machine reverse fly; Rear delt machine

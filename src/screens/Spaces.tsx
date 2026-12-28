@@ -7,6 +7,7 @@ import { SPACE_ICON_OPTIONS, SpaceIcon } from '../icons';
 import { Field, Icon, IconPicker, Page, SectionTitle, Sheet, useBusy } from '../ui';
 import { kitList, kitOf, MY_KIT_KEY, readMyKit, USUAL_KIT, type EquipmentKey } from '../lib/equipment';
 import { getSetting } from '../actions';
+import { LISTED_KIT, type OwnedWeights } from '../lib/weights';
 import { displayColour } from '../lib/colours';
 import { KitField } from './KitField';
 import { PAPERS, paperFor, paperStyle } from '../lib/paper';
@@ -22,11 +23,15 @@ export function SpaceForm({ space, onClose }: { space?: Space; onClose: () => vo
   const mine = useLiveQuery(async () => ({ kit: readMyKit(await getSetting(MY_KIT_KEY)) }), []);
   const [ticked, setKit] = useState<EquipmentKey[] | undefined>(kitOf(space));
   const kit = ticked ?? mine?.kit;
+  const [weights, setWeights] = useState<OwnedWeights>(space?.weights ?? {});
   const save = async () => {
     const n = name.trim();
     if (!n) return;
-    if (space) await db.spaces.update(space.id, { name: n, color, icon: shown, equipment: kit ?? [] });
-    else await db.spaces.add({ id: uid(), name: n, color, icon: shown, equipment: kit ?? [], order: count });
+    // Sizes go with their equipment: unticking kettlebells takes theirs too.
+    const listed = LISTED_KIT.filter((k) => kit?.includes(k) && weights[k]?.length);
+    const sizes = listed.length ? Object.fromEntries(listed.map((k) => [k, weights[k]])) : undefined;
+    if (space) await db.spaces.update(space.id, { name: n, color, icon: shown, equipment: kit ?? [], weights: sizes });
+    else await db.spaces.add({ id: uid(), name: n, color, icon: shown, equipment: kit ?? [], weights: sizes, order: count });
     onClose();
   };
   return (
@@ -43,7 +48,7 @@ export function SpaceForm({ space, onClose }: { space?: Space; onClose: () => vo
           hint={icon ? undefined : 'Guessed from the name'}
         />
       </div>
-      <KitField value={kit} onChange={setKit} />
+      <KitField value={kit} onChange={setKit} weights={weights} onWeights={setWeights} />
       <div className="field">
         <span>Colour</span>
         {/* The six post-it papers. The space stores the paper's strong colour, as before. */}

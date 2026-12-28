@@ -5,7 +5,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, MEASURE_LABEL, uid, type Exercise, type ExerciseMethod, type Measure, type Routine, type RoutineItem } from '../db/schema';
 import { recentExercises } from '../db/queries';
 import { guessCategory } from '../lib/categories';
-import { builtInFor, findExercises, isFiltering, nameKey, wholeLibrary, worksOf } from '../lib/library';
+import { builtInFor, findExercises, heldToKit, isFiltering, nameKey, wholeLibrary, worksOf } from '../lib/library';
 import { muscleList } from '../lib/muscles';
 import { linkAbove, normaliseGroups, updateRoutine } from '../lib/logging';
 import { routineCopy, withDay, withoutDay } from '../lib/planning';
@@ -35,7 +35,7 @@ const RECENT = 10;
  * Every exercise, your own and the built-in ones, with search and body part and equipment filters, held to
  * what the place has or, when it has not said, to what your places have between them. Used full screen on the
  * phone and, on a wide window, as the library column beside a routine. It opens on Recent, never on
- * the whole list; that is a tap away. A built-in exercise is copied into your own as it is picked.
+ * the whole list; that is a tap away. A search looks through everything unless equipment is picked. A built-in exercise is copied into your own as it is picked.
  */
 export function ExerciseBrowser({
   onPick,
@@ -56,7 +56,7 @@ export function ExerciseBrowser({
   const mine = useLiveQuery(async () => (await getMyKit()) ?? null, []);
   const [q, setQ] = useState('');
   const [browsing, setBrowsing] = useState(false);
-  const [measure, setMeasure] = useState<Measure>('weight_reps');
+  const [creating, setCreating] = useState(false);
   const [filter, setFilter] = useFilter(panel ? 'panel' : undefined);
   const [showAll, setShowAll] = useState(false);
   const { busy, run } = useBusy();
@@ -67,25 +67,19 @@ export function ExerciseBrowser({
   const kit = kitOf(here) ?? mine ?? ASSUMED_KIT;
   const possible = (e: Exercise) => !missingFrom(e, kit).length;
   const found = useMemo(() => findExercises(exercises, needle, filter), [exercises, needle, filter]);
-  const usable = (list: Exercise[]) => (showAll ? list : list.filter(possible));
+  const held = !showAll && heldToKit(needle, filter);
+  const usable = (list: Exercise[]) => (held ? list.filter(possible) : list);
   const main = usable(found.main);
   const also = usable(found.also);
-  const narrowed = !!needle || isFiltering(filter);
+  const narrowed = !!needle || isFiltering(filter) || !!filter.place;
   const heldBack = found.main.length + found.also.length - main.length - also.length;
   const shownRecent = narrowed || browsing ? [] : usable(recent ?? []);
-  // Already here under this name or another: nothing to create.
-  const exact = !!builtInFor({ name: needle }) || exercises.some((e) => nameKey(e.name) === nameKey(needle));
-
   const pick = run(async (e: Exercise) => onPick(await ownExercise(e)));
-  const create = async () => {
-    const e: Exercise = { id: uid(), name: needle, measure, category: guessCategory(needle), links: [] };
-    await db.exercises.add(e);
-    onPick(e);
-    setQ('');
-  };
 
   const row = (e: Exercise) => {
     const missing = missingFrom(e, kit);
+    // Marked in colour only among what you asked to see besides; a search just says what it needs.
+    const marked = !!missing.length && !needle;
     const text = (
       <div className="grow">
         <div className="title">{e.name}</div>
@@ -95,7 +89,7 @@ export function ExerciseBrowser({
     return panel ? (
       <div
         key={e.id}
-        className={`row tools lib-row${missing.length ? ' unavailable' : ''}`}
+        className={`row tools lib-row${marked ? ' unavailable' : ''}`}
         draggable
         title="Drag into the routine, or + to add it at the end"
         onDragStart={(ev) => {
@@ -111,7 +105,7 @@ export function ExerciseBrowser({
         </button>
       </div>
     ) : (
-      <button key={e.id} className={`row${missing.length ? ' unavailable' : ''}`} disabled={busy} onClick={() => void pick(e)}>
+      <button key={e.id} className={`row${marked ? ' unavailable' : ''}`} disabled={busy} onClick={() => void pick(e)}>
         {text}
       </button>
     );
@@ -123,7 +117,7 @@ export function ExerciseBrowser({
       <input
         className="input"
         aria-label="Search exercises"
-        placeholder="Search or type a new name"
+        placeholder="Search"
         value={q}
         onChange={(e) => setQ(e.target.value)}
       />
@@ -152,28 +146,60 @@ export function ExerciseBrowser({
             row={row}
             empty={heldBack ? `Nothing with the equipment ${here ? `at ${here.name}` : 'you have'}.` : 'No matches.'}
           />
-          <KitLine showAll={showAll} heldBack={heldBack} onToggle={() => setShowAll((v) => !v)} />
+          <KitLine showAll={showAll && heldToKit(needle, filter)} heldBack={heldBack} onToggle={() => setShowAll((v) => !v)} />
         </>
       ) : (
         <button type="button" className="kit-filter" onClick={() => setBrowsing(true)}>
           Browse all {main.length}
         </button>
       )}
-      {needle && !exact && (
-        <div className="card stack">
-          <span className="sub">Create “{needle}”, measured by:</span>
-          <Chips
-            options={Object.keys(MEASURE_LABEL) as Measure[]}
-            value={measure}
-            onChange={(v) => v && setMeasure(v)}
-            label={(m) => MEASURE_LABEL[m]}
-          />
-          <button className="btn primary" onClick={create}>
-            Create and add
-          </button>
-        </div>
+      <button type="button" className={`new-exercise${panel ? ' in-panel' : ''}`} aria-label="Add your own exercise" title="Add your own exercise" onClick={() => setCreating(true)}>
+        {Icon.plus}
+      </button>
+      {creating && (
+        <NewExercise
+          name={needle}
+          exercises={exercises}
+          onClose={() => setCreating(false)}
+          onPick={async (e) => {
+            setCreating(false);
+            setQ('');
+            await pick(e);
+          }}
+        />
       )}
     </>
+  );
+}
+
+/** An exercise of your own: its name and how it is measured. One already here by that name is used instead of a copy. */
+function NewExercise({ name: typed, exercises, onPick, onClose }: { name: string; exercises: Exercise[]; onPick: (e: Exercise) => Promise<void>; onClose: () => void }) {
+  const [name, setName] = useState(typed);
+  const [measure, setMeasure] = useState<Measure>('weight_reps');
+  const { busy, run } = useBusy();
+  const n = name.trim();
+  const twin = n ? builtInFor({ name: n }) : undefined;
+  const same = n ? exercises.find((e) => nameKey(e.name) === nameKey(n) || (twin && builtInFor(e)?.libraryId === twin.libraryId)) : undefined;
+  const add = run(async () => {
+    if (same) return onPick(same);
+    const e: Exercise = { id: uid(), name: n, measure, category: guessCategory(n), links: [] };
+    await db.exercises.add(e);
+    await onPick(e);
+  });
+  return (
+    <Sheet title="Your own exercise" onClose={onClose}>
+      <Field label="Name">
+        <input value={name} autoFocus onChange={(e) => setName(e.target.value)} />
+      </Field>
+      {same ? (
+        <span className="sub">Already here: {same.name}</span>
+      ) : (
+        <Chips options={Object.keys(MEASURE_LABEL) as Measure[]} value={measure} onChange={(v) => v && setMeasure(v)} label={(m) => MEASURE_LABEL[m]} />
+      )}
+      <button className="btn primary block" disabled={!n || busy} onClick={() => void add()}>
+        {same ? `Use ${same.name}` : 'Add'}
+      </button>
+    </Sheet>
   );
 }
 

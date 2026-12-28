@@ -341,11 +341,11 @@ export function ladderLine(sets: SetEntry[], measure: ShownAs): string {
   if (reps.length < 2 || ladderShape(reps) === 'custom') return fallback();
 
   const first = rows[0];
-  const sameWeight = rows.every((r) => r.weight === first.weight && (r.count ?? 1) === (first.count ?? 1));
+  const sameWeight = rows.every((r) => r.weight === first.weight && r.weight2 === first.weight2 && (r.count ?? 1) === (first.count ?? 1));
   if (!sameWeight) return fallback();
 
   const weight =
-    first.weight == null ? '' : `${measure === 'bodyweight' ? bodyText(first.weight, first.count) : formatWeight(first.weight, first.count)} × `;
+    first.weight == null ? '' : `${measure === 'bodyweight' ? bodyText(first.weight, first.count) : formatWeight(first.weight, first.count, first.weight2)} × `;
   return `${weight}${reps.join('-')}${sided ? ' each side' : ''}`;
 }
 

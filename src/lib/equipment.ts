@@ -33,6 +33,15 @@ export const EQUIPMENT = [
   { key: 'skierg', label: 'Ski machine' },
   { key: 'elliptical', label: 'Cross-trainer' },
   { key: 'stairs', label: 'Stair machine' },
+  { key: 'ankleweights', label: 'Ankle weights' },
+  { key: 'balanceboard', label: 'Balance board' },
+  { key: 'footweights', label: 'Foot weights' },
+  { key: 'gripper', label: 'Grip trainer' },
+  { key: 'neckharness', label: 'Neck harness' },
+  { key: 'slantboard', label: 'Slant board' },
+  { key: 'tibbar', label: 'Tib bar' },
+  { key: 'vest', label: 'Weighted vest' },
+  { key: 'wristroller', label: 'Wrist roller' },
   { key: 'pool', label: 'Pool' },
 ] as const;
 
@@ -44,6 +53,7 @@ export const EQUIPMENT_GROUPS: readonly { label: string; keys: readonly Equipmen
   { label: 'Bars and benches', keys: ['bench', 'box', 'dipbars', 'pullup', 'rings'] },
   { label: 'Cardio machines', keys: ['bike', 'elliptical', 'rower', 'skierg', 'stairs', 'treadmill'] },
   { label: 'Free weights', keys: ['barbell', 'clubs', 'dumbbell', 'ezbar', 'kettlebell', 'landmine', 'medball', 'sandbag', 'trapbar', 'plates'] },
+  { label: 'Miscellaneous', keys: ['ankleweights', 'balanceboard', 'footweights', 'gripper', 'neckharness', 'slantboard', 'tibbar', 'vest', 'wristroller'] },
   { label: 'Pool', keys: ['pool'] },
   { label: 'Small equipment', keys: ['abwheel', 'bands', 'battleropes', 'roller', 'rope', 'sled', 'sliders', 'swissball'] },
   { label: 'Weight machines', keys: ['cable', 'machine'] },
@@ -84,6 +94,11 @@ export function guessNeeds(e: Guessable): EquipmentKey[] {
   if (/\bbike\b|assault|air ?bike|spin/.test(text)) out.add('bike');
   if (/rower|rowing machine|row machine|\berg\b|concept ?2/.test(text)) out.add('rower');
   if (/treadmill/.test(text)) out.add('treadmill');
+  if (/\btib bar\b/.test(text)) out.add('tibbar');
+  if (/\bfoot weights?\b|monkey ?f(ee|oo)t|iron boots?/.test(text)) out.add('footweights');
+  if (/\bankle weights?\b/.test(text)) out.add('ankleweights');
+  if (/\bweight(ed)? vest\b/.test(text)) out.add('vest');
+  if (/\bwrist roller\b/.test(text)) out.add('wristroller');
   if (/\bswim/.test(text)) out.add('pool');
   // A machine named for itself does not need the barbell its free-weight twin would.
   if (out.has('machine')) out.delete('barbell');
@@ -93,6 +108,9 @@ export function guessNeeds(e: Guessable): EquipmentKey[] {
 /** The kit an exercise needs: what was chosen for it, else a guess. */
 export const needsOf = (e: Guessable & { needs?: string[] }): EquipmentKey[] =>
   e.needs ? knownEquipment(e.needs) : guessNeeds(e);
+
+/** Odd pieces only some people have. A place has one only when it is ticked: never assumed, nor part of "all of it". */
+const ODD_KIT = EQUIPMENT_GROUPS.find((g) => g.label === 'Miscellaneous')!.keys;
 
 /** The kit there was to tick before the list grew in December 2026. */
 const FIRST_KIT: readonly EquipmentKey[] = [
@@ -106,7 +124,7 @@ const FIRST_KIT: readonly EquipmentKey[] = [
 export function kitOf(space: { equipment?: string[] } | undefined): EquipmentKey[] | undefined {
   if (!space?.equipment) return undefined;
   const kit = knownEquipment(space.equipment);
-  return kit.length === FIRST_KIT.length && FIRST_KIT.every((k) => kit.includes(k)) ? EQUIPMENT.map((e) => e.key) : kit;
+  return kit.length === FIRST_KIT.length && FIRST_KIT.every((k) => kit.includes(k)) ? EQUIPMENT.map((e) => e.key).filter((k) => !ODD_KIT.includes(k)) : kit;
 }
 
 /**
@@ -143,11 +161,11 @@ export function kitAcross(places: { equipment?: string[]; off?: boolean }[], min
   return said.length ? knownEquipment(said.flatMap((k) => [...k!])) : mine && [...mine];
 }
 
-/** With nothing said yet, everything is offered but swimming, which is only for those who add a pool. */
-export const ASSUMED_KIT: readonly EquipmentKey[] = EQUIPMENT.map((e) => e.key).filter((k) => k !== 'pool');
+/** With nothing said yet, everything is offered but swimming and the odd pieces, which are for those who tick them. */
+export const ASSUMED_KIT: readonly EquipmentKey[] = EQUIPMENT.map((e) => e.key).filter((k) => k !== 'pool' && !ODD_KIT.includes(k));
 
 /** What a kind of place usually has, to start its list from. A full gym has all but the outdoor and strongman pieces. */
-const GYM_LACKS: readonly EquipmentKey[] = ['pool', 'clubs', 'sandbag', 'sled', 'landmine', 'trapbar', 'rings'];
+const GYM_LACKS: readonly EquipmentKey[] = [...ODD_KIT, 'pool', 'clubs', 'sandbag', 'sled', 'landmine', 'trapbar', 'rings'];
 export const USUAL_KIT: Partial<Record<string, readonly EquipmentKey[]>> = {
   gym: EQUIPMENT.map((e) => e.key).filter((k) => !GYM_LACKS.includes(k)),
   pool: ['pool'],

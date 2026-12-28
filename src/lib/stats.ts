@@ -1,5 +1,5 @@
 import type { Measure, SetEntry, Track, Workout } from '../db/schema';
-import { formatSeconds, formatWeight, hasValue, setVolume } from '../db/queries';
+import { formatSeconds, formatWeight, hasValue, liftedWeight, setVolume } from '../db/queries';
 import { bodyText, effectiveLoad, type ShownAs } from './bodyweight';
 import { addDays, daysBetween, parseIso } from './dates';
 
@@ -89,9 +89,9 @@ export function summarise(input: StatsInput, f: Filter, today: string): Summary 
 }
 
 /** Estimated one-rep maximum (Epley). Only offered for sets of ten or fewer, where it is a fair guess. */
-export function e1rm(s: Pick<SetEntry, 'weight' | 'reps' | 'count'>): number | undefined {
-  if (s.weight == null || s.reps == null || s.reps < 1 || s.reps > 10) return undefined;
-  const load = s.weight * (s.count ?? 1);
+export function e1rm(s: Pick<SetEntry, 'weight' | 'weight2' | 'reps' | 'count'>): number | undefined {
+  const load = liftedWeight(s);
+  if (load == null || s.reps == null || s.reps < 1 || s.reps > 10) return undefined;
   return s.reps === 1 ? load : load * (1 + s.reps / 30);
 }
 
@@ -122,8 +122,6 @@ const best = <T,>(list: T[], score: (x: T) => number | undefined): T | undefined
   return top;
 };
 
-const load = (s: SetEntry): number | undefined => (s.weight != null ? s.weight * (s.count ?? 1) : undefined);
-
 /** The bests for one exercise, from sets in finished sessions (pass those in). */
 export function records(sets: SetEntry[], measure: ShownAs): Record_[] {
   const out: Record_[] = [];
@@ -136,16 +134,16 @@ export function records(sets: SetEntry[], measure: ShownAs): Record_[] {
         `Heaviest for ${r.label}`,
         best(
           sets.filter((s) => s.reps != null && s.reps >= r.min && s.reps <= r.max),
-          load,
+          liftedWeight,
         ),
-        (s) => `${formatWeight(s.weight!, s.count)} × ${s.reps}`,
+        (s) => `${formatWeight(s.weight!, s.count, s.weight2)} × ${s.reps}`,
       );
     }
-    add('Best estimated 1RM', best(sets, e1rm), (s) => `${Math.round(e1rm(s)!)} kg, from ${formatWeight(s.weight!, s.count)} × ${s.reps}`);
+    add('Best estimated 1RM', best(sets, e1rm), (s) => `${Math.round(e1rm(s)!)} kg, from ${formatWeight(s.weight!, s.count, s.weight2)} × ${s.reps}`);
   }
   // Body weight: the most added, and the most reps. No estimated 1RM.
   if (measure === 'bodyweight') {
-    add('Most weight added', best(sets.filter((s) => (s.weight ?? 0) > 0), load), (s) => `${bodyText(s.weight, s.count)} × ${s.reps ?? '?'}`);
+    add('Most weight added', best(sets.filter((s) => (s.weight ?? 0) > 0), liftedWeight), (s) => `${bodyText(s.weight, s.count)} × ${s.reps ?? '?'}`);
   }
   if (measure === 'reps' || measure === 'bodyweight' || measure === 'rounds') {
     add(measure !== 'rounds' ? 'Most reps in a set' : 'Most rounds in a set', best(sets, (s) => s.reps), (s) => String(s.reps));
@@ -245,7 +243,7 @@ export function metricValue(sets: SetEntry[], metric: Metric, ctx: MetricContext
   switch (metric) {
     case 'top':
     case 'added':
-      return max(sets.map(load));
+      return max(sets.map(liftedWeight));
     case 'volume':
       return workload(sets, 'weight_reps');
     case 'bodyload':

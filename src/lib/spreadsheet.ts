@@ -94,6 +94,7 @@ export function logTables(data: LogData, scope: LogScope, today: string): SheetT
           s.seconds != null ? formatSeconds(s.seconds) : undefined,
           s.metres,
           some(setVolume(s)),
+          ...(s.weight2 != null ? [s.weight2] : []),
         ]);
       }
     }
@@ -104,13 +105,17 @@ export function logTables(data: LogData, scope: LogScope, today: string): SheetT
     }
   }
 
+  const col = (title: string, width: number) => ({ title, width });
+  const everySet = [col('Date', 16), col('Session', 20), col('Exercise', 26), col('Set', 6), col('Side', 7), col('Weight (kg)', 12), col('How many', 10), col('Reps or rounds', 14), col('Time', 8), col('Metres', 8), col('Weight moved (kg)', 17)];
+  // Only for someone who has used a different weight in each hand.
+  const uneven = every.some((row) => row.length > everySet.length);
+
   const weeks = summarise({ workouts, sets: data.sets, tracks: data.tracks }, { since: scope.programmeId ? undefined : scope.since }, today).weeks;
   // Start with the first session, not with empty weeks before it.
   while (weeks.length && !weeks[0].sessions) weeks.shift();
   // A programme finished long ago ends with its last session, not with empty weeks up to today.
   while (scope.programmeId && weeks.length && !weeks[weeks.length - 1].sessions) weeks.pop();
 
-  const col = (title: string, width: number) => ({ title, width });
   return [
     {
       name: 'Workouts',
@@ -124,7 +129,7 @@ export function logTables(data: LogData, scope: LogScope, today: string): SheetT
     },
     {
       name: 'Every set',
-      columns: [col('Date', 16), col('Session', 20), col('Exercise', 26), col('Set', 6), col('Side', 7), col('Weight (kg)', 12), col('How many', 10), col('Reps or rounds', 14), col('Time', 8), col('Metres', 8), col('Weight moved (kg)', 17)],
+      columns: uneven ? [...everySet, col('Other hand (kg)', 14)] : everySet,
       rows: every,
     },
   ];

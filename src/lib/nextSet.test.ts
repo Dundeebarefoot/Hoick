@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { expectedWeight } from './nextSet';
+import { expectedLoad } from './nextSet';
+
+const expectedWeight = (...args: Parameters<typeof expectedLoad>) => expectedLoad(...args).weight;
 
 const sets = (...weights: number[]) => weights.map((weight, i) => ({ setNo: i + 1, weight }));
 
@@ -45,5 +47,17 @@ describe('expectedWeight', () => {
     ];
     expect(expectedWeight(2, 'L', last, today, undefined)).toBe(10);
     expect(expectedWeight(2, 'R', last, today, undefined)).toBe(12);
+  });
+});
+
+describe('expectedLoad with a different weight in each hand', () => {
+  const uneven = [{ setNo: 1, weight: 16, weight2: 20 }];
+
+  it('follows last time in both hands', () => {
+    expect(expectedLoad(1, undefined, uneven, [], 12)).toEqual({ weight: 16, weight2: 20 });
+  });
+
+  it('carries going back to the same weight into the next set', () => {
+    expect(expectedLoad(2, undefined, uneven, [{ setNo: 1, weight: 16 }], 12)).toEqual({ weight: 16, weight2: undefined });
   });
 });

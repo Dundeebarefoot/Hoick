@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Icon, MultiChips } from '../ui';
 
 export interface ChoiceGroup<T extends string> {
@@ -18,6 +18,7 @@ export function GroupedChoices<T extends string>({
   onChange,
   label,
   counts,
+  more,
 }: {
   groups: readonly ChoiceGroup<T>[];
   value: readonly T[];
@@ -25,6 +26,8 @@ export function GroupedChoices<T extends string>({
   label: (key: T) => string;
   /** Say how many are picked ("3 of 8") rather than which, and offer a whole group at once. */
   counts?: boolean;
+  /** Anything to say about what is picked in the open group, under its choices. */
+  more?: (keys: readonly T[]) => ReactNode;
 }) {
   const [open, setOpen] = useState<string>();
   const rows = groups
@@ -58,6 +61,7 @@ export function GroupedChoices<T extends string>({
                     {picked.length === keys.length ? 'None' : 'All'}
                   </button>
                 )}
+                {more?.(keys)}
               </div>
             )}
           </div>

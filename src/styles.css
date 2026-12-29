@@ -5382,20 +5382,8 @@ a.today-rest {
 
 /* On the exercise's own note: what there is to match or beat. */
 .last-line {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 2px var(--sp-3);
   margin: 0;
   font-size: var(--text-small);
-}
-
-.last-line dt {
-  color: var(--muted);
-}
-
-.last-line dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
 }
 
 /* The note left at the end of the last session. */

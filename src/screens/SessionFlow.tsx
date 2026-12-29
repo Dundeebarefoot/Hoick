@@ -496,8 +496,6 @@ export function FocusExercise({
     setInfo(false);
   };
   const anyLogged = slots.some((s) => slotLogged(s));
-  /** The sets done so far, written as last time's are, to compare at a glance. */
-  const soFar = loggedLine(entries.filter(hasResult).sort((a, b) => a.setNo - b.setNo), shown, item.method, straight ? item : undefined);
 
   const pos = timer.position;
   const resting = timer.active && timer.name === REST_TIMER && !!pos && !pos.done;
@@ -1139,25 +1137,12 @@ export function FocusExercise({
             </p>
           )}
 
-          {/* What there is to match or beat, with any miss, and how today is going. Its date is under ⓘ. */}
-          {(last || soFar) && (
-            <dl className="last-line">
-              {last && (
-                <>
-                  <dt>Last time</dt>
-                  <dd>
-                    <Result exercise={exercise} was={last} />
-                    {!anyLogged && !workout.deload && readyToGoUp(last, exercise) && <ReadyUp />}
-                  </dd>
-                </>
-              )}
-              {soFar && (
-                <>
-                  <dt>{workout.date === isoDate() ? 'Today' : 'This time'}</dt>
-                  <dd>{soFar}</dd>
-                </>
-              )}
-            </dl>
+          {/* What there is to match or beat, with any miss. Its date is under ⓘ. */}
+          {current != null && last && (
+            <p className="last-line">
+              Last time <Result exercise={exercise} was={last} />
+              {!anyLogged && !workout.deload && readyToGoUp(last, exercise) && <ReadyUp />}
+            </p>
           )}
 
           {current != null && sides.length > 1 && (

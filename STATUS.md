@@ -5,7 +5,8 @@ pushing it to `main` publishes the app (see `CLAUDE.md`).
 
 ## 29 December 2026: the rest of the outside review's suggestions
 
-- **Last time and Today** sit together on the exercise screen, today's sets adding up.
+- The exercise screen shows **last time** only. A "Today" line was tried and taken out
+  (the owner, 29 December): it repeated the numbers below it.
 - **Fix a set while resting**: tap the set at the top of the rest screen
   (`src/screens/FixSet.tsx`). The countdown carries on.
 - **Today, Week and Calendar agree**: all three read `src/lib/agenda.ts`. A programme

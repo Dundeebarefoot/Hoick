@@ -9,13 +9,13 @@ import { cardLine, doneLine, nextUpIndex, oneOffs, sessionPath, todaysCells, wee
 import { anyDays, withTurns } from '../lib/turns';
 import { weekTitle } from '../lib/weeks';
 import { offSchedule, programmePath } from '../lib/schedule';
-import { getWeeks, startWorkout } from '../actions';
+import { firstRoutine, getWeeks, startWorkout } from '../actions';
 import { useToday } from '../useToday';
 import { InstallRow, installIcon } from '../install';
 import { BackupNudge, BackupStep } from './AutoBackup';
 import { useTrack } from '../trackContext';
 import { ActivityIcon } from '../icons';
-import { Icon, useBusy } from '../ui';
+import { Icon, SectionTitle, useBusy } from '../ui';
 import { displayColour } from '../lib/colours';
 import { paperStyle, tiltFor } from '../lib/paper';
 import { useSessionLength } from '../useSessionLength';
@@ -24,15 +24,16 @@ import { useWide } from '../useWide';
 const STATE_WORD: Record<WeekCell['state'], string> = { open: '', done: ', done', skipped: ', skipped', resume: ', in progress' };
 
 /**
- * A fresh install: the few things worth doing first, in the order they help. Each is optional, and
- * the whole list goes once there is a routine or a session.
+ * A fresh install: three ways to begin, then what is worth setting up. Adding to the home screen comes
+ * first of all, because on an iPhone the one there keeps its own log. It all goes once there is a
+ * session, or a routine with something in it.
  */
-function FirstSteps({ hasPlaces }: { hasPlaces: boolean }) {
+function FirstSteps({ hasPlaces, onMake }: { hasPlaces: boolean; onMake: () => void }) {
   return (
     <>
-      <div className="card flush">
-        <InstallRow>
-          {(tap) => (
+      <InstallRow>
+        {(tap) => (
+          <div className="card flush">
             <button type="button" className="row" onClick={tap}>
               {installIcon}
               <div className="grow">
@@ -41,9 +42,26 @@ function FirstSteps({ hasPlaces }: { hasPlaces: boolean }) {
               </div>
               {Icon.chevRight}
             </button>
-          )}
-        </InstallRow>
-        <BackupStep />
+          </div>
+        )}
+      </InstallRow>
+      <SectionTitle>Start training</SectionTitle>
+      <div className="start-ways">
+        <Link to="/add/exercise" className="add-card">
+          {Icon.exercises}
+          <span>Log one exercise</span>
+        </Link>
+        <Link to="/programme/new" className="add-card">
+          {Icon.plan}
+          <span>Pick a programme</span>
+        </Link>
+        <button type="button" className="add-card" onClick={onMake}>
+          {Icon.pencil}
+          <span>Make a routine</span>
+        </button>
+      </div>
+      <SectionTitle>Set up</SectionTitle>
+      <div className="card flush">
         <Link to="/places" className="row">
           {Icon.place}
           <div className="grow">
@@ -52,21 +70,7 @@ function FirstSteps({ hasPlaces }: { hasPlaces: boolean }) {
           </div>
           {hasPlaces ? Icon.check : Icon.chevRight}
         </Link>
-        <Link to="/programme/new" className="row">
-          {Icon.plan}
-          <div className="grow">
-            <div className="title">Choose a programme</div>
-            <div className="sub">Or make your own</div>
-          </div>
-          {Icon.chevRight}
-        </Link>
-        <Link to="/add/exercise" className="row">
-          {Icon.plus}
-          <div className="grow">
-            <div className="title">Or log one exercise</div>
-          </div>
-          {Icon.chevRight}
-        </Link>
+        <BackupStep />
       </div>
       <Link to="/settings" className="quiet-link">
         Restore a backup
@@ -161,9 +165,10 @@ export default function Today() {
   const covered = new Set(due.map((d) => d.routine?.id));
   const cells = todaysCells(routines, workouts, today, weeks, off).filter((c) => c.state !== 'open' || !covered.has(c.routine.id));
   const extras = oneOffs(routines, workouts, today, weeks);
-  const strip = weekStrip(routines, workouts, weekStart(today), weeks, programmes);
-  // A fresh install: nothing planned and nothing ever logged.
-  const firstRun = !routines.length && !workouts.length;
+  const strip = weekStrip(routines, workouts, weekStart(today), weeks, programmes, today);
+  // A fresh install: nothing planned and nothing ever logged. A routine begun but left empty is still nothing.
+  const firstRun = !routines.some((r) => r.items.length) && !programmes.length && !workouts.length;
+  const makeRoutine = run(async () => nav(`/routine/${await firstRoutine()}`));
   // Routines, but none on any day: an empty Today is a step not taken yet, not a day of rest.
   const noDays = !programmes.some((p) => p.active && !p.repeats) && !anyDays(routines, programmes, off);
 
@@ -294,7 +299,7 @@ export default function Today() {
 
           {/* On a fresh install the rest panel offers the first session instead. */}
           {firstRun ? (
-            <FirstSteps hasPlaces={spaces.length > 0} />
+            <FirstSteps hasPlaces={spaces.length > 0} onMake={() => void makeRoutine()} />
           ) : (
             !cells.length &&
             !due.length &&

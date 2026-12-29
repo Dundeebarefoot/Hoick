@@ -2569,6 +2569,19 @@ button {
   height: 16px;
 }
 
+button.logged-chip {
+  min-height: var(--tap);
+  border: 0;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Correcting a set, in a sheet: the same numbers as on the exercise's note, a little closer. */
+.ex-values.fix-set {
+  gap: var(--sp-4);
+  margin-block: var(--sp-2);
+}
+
 .rest-ring {
   position: relative;
   width: min(280px, 72vw);
@@ -5369,8 +5382,20 @@ a.today-rest {
 
 /* On the exercise's own note: what there is to match or beat. */
 .last-line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px var(--sp-3);
   margin: 0;
   font-size: var(--text-small);
+}
+
+.last-line dt {
+  color: var(--muted);
+}
+
+.last-line dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 /* The note left at the end of the last session. */
@@ -5630,6 +5655,55 @@ button.choice-row:disabled {
 .add-card .ico {
   width: 44px;
   height: 44px;
+}
+
+/* A fresh install: three ways to begin, side by side. */
+.start-ways {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+
+.start-ways .add-card {
+  min-height: 124px;
+  padding: var(--sp-3) var(--sp-2);
+  border: 0;
+  font-family: inherit;
+  font-size: var(--text-small);
+  line-height: 1.25;
+  text-align: center;
+}
+
+.start-ways .add-card .ico {
+  width: 32px;
+  height: 32px;
+}
+
+/* This time beside last time. */
+.compare table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.compare :is(th, td) {
+  padding: var(--sp-1) 0 var(--sp-1) var(--sp-2);
+  text-align: right;
+  font-weight: inherit;
+}
+
+.compare :is(thead th, tbody th) {
+  color: var(--muted);
+}
+
+.compare tbody th {
+  padding-left: 0;
+  text-align: left;
+}
+
+.compare .changed {
+  font-weight: var(--weight-bold);
 }
 
 /* ── Plan: a card for each programme ─────────────────────────

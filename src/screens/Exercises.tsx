@@ -12,6 +12,7 @@ import {
 } from '../db/queries';
 import { niceDate } from '../lib/dates';
 import { buildExerciseContext } from '../lib/claude';
+import { compareLatest } from '../lib/compare';
 import { loggedLine } from '../lib/method';
 import { shortOf } from '../lib/shortfall';
 import { getMyKit, ownExercise, useAskClaude, useHasClaude } from '../actions';
@@ -166,6 +167,35 @@ const metricText = (metric: Metric, v: number): string =>
     : Math.abs(v) >= 100
       ? Math.round(v).toLocaleString('en-GB')
       : String(Math.round(v * 10) / 10);
+
+/** The latest session beside the one before: what changed in words, then the numbers. Nothing until there are two. */
+function CompareCard({ sessions, measure }: { sessions: ExerciseSession[]; measure: ShownAs }) {
+  const c = compareLatest(sessions, measure);
+  if (!c) return null;
+  return (
+    <div className="card stack compare">
+      <b>{c.words}</b>
+      <table>
+        <thead>
+          <tr>
+            <td />
+            <th scope="col">{niceDate(c.previous.date)}</th>
+            <th scope="col">{niceDate(c.latest.date)}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {c.rows.map((r) => (
+            <tr key={r.label}>
+              <th scope="row">{r.label}</th>
+              <td>{r.previous}</td>
+              <td className={r.previous === r.latest ? undefined : 'changed'}>{r.latest}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 
 function ProgressCard({ sessions, measure, bodyWeight }: { sessions: ExerciseSession[]; measure: ShownAs; bodyWeight?: number }) {
   const nav = useNavigate();
@@ -511,6 +541,8 @@ export function ExerciseDetail() {
           {works.also.length > 0 && <span className="sub"> · also {muscleList(works.also).toLowerCase()}</span>}
         </p>
       )}
+
+      <CompareCard sessions={history} measure={shownAs(e)} />
 
       {used.length > 0 && (
         <FoldCard title="Used in" count={used.length}>

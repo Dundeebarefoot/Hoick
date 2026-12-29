@@ -1,7 +1,23 @@
 # Status
 
-Last updated 28 December 2026. Work happens on `further-development`;
+Last updated 29 December 2026. Work happens on `further-development`;
 pushing it to `main` publishes the app (see `CLAUDE.md`).
+
+## 29 December 2026: the rest of the outside review's suggestions
+
+- **Last time and Today** sit together on the exercise screen, today's sets adding up.
+- **Fix a set while resting**: tap the set at the top of the rest screen
+  (`src/screens/FixSet.tsx`). The countdown carries on.
+- **Today, Week and Calendar agree**: all three read `src/lib/agenda.ts`. A programme
+  without dates puts its next session on the day Today offers it, and the rest after it.
+- **First start**: log one exercise, pick a programme or make a routine; setting up comes
+  after. It stays until something is logged or planned; an empty routine does not count.
+- **This time against last time** (`src/lib/compare.ts`): a sentence beside each exercise
+  in Review, and the numbers on the exercise's page. Deload weeks are passed over.
+
+Checked in a desktop browser at 375 and 320 px, light and dark, not on a phone. Programmes
+with fixed dates were checked by tests only. Not done: browser tests that run by
+themselves, and splitting up `SessionFlow.tsx`.
 
 ## 29 December 2026: Log & rest, and the next exercise
 

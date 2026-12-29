@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/schema';
-import { scheduleWeek, type WeekCell } from '../db/queries';
+import { agendaWeek } from '../lib/agenda';
+import type { CellState } from '../db/queries';
 import { addDays, parseIso, weekRangeLabel, weekStart, weekdayIndex } from '../lib/dates';
 import { activityLabel, activityOf } from '../lib/activities';
 import { getWeeks } from '../actions';
-import { anyDays, withTurns } from '../lib/turns';
+import { anyDays } from '../lib/turns';
 import { weekTitle } from '../lib/weeks';
-import { offSchedule } from '../lib/schedule';
+import { offSchedule, programmePath } from '../lib/schedule';
 import { useToday } from '../useToday';
 import { ActivityIcon } from '../icons';
 import { Icon } from '../ui';
@@ -25,10 +26,10 @@ function weekWord(offset: number): string {
   return offset > 0 ? `in ${offset} weeks` : `${-offset} weeks ago`;
 }
 
-const STATE_WORD: Record<WeekCell['state'], string> = { open: '', done: ', done', skipped: ', skipped', resume: ', in progress' };
+const STATE_WORD: Record<CellState, string> = { open: '', done: ', done', skipped: ', skipped', resume: ', in progress' };
 
 /** What sits on the right of a block: a tick when done, a dash when skipped, the dot while in progress. */
-function BlockMark({ state }: { state: WeekCell['state'] }) {
+function BlockMark({ state }: { state: CellState }) {
   if (state === 'done') return <span className="wb-mark done">{Icon.check}</span>;
   if (state === 'skipped') return <span className="wb-mark skipped">{Icon.dash}</span>;
   if (state === 'resume') return <span className="live" />;
@@ -36,8 +37,8 @@ function BlockMark({ state }: { state: WeekCell['state'] }) {
 }
 
 /**
- * The week page (`/week`): Monday to Sunday of the real week, one row per day. Each routine on a
- * day is a straight block: tinted in its space's colour once done, outlined while still to do,
+ * The week page (`/week`): Monday to Sunday of the real week, one row per day. Each routine or
+ * programme session on a day (`agendaWeek`, as Today and the calendar) is a straight block: tinted in its space's colour once done, outlined while still to do,
  * dashed when skipped. A day with nothing on is a quiet "Rest" line. The arrows step a week at a
  * time. Things off the schedule (gym pass, a route, a space) are in Today's "+".
  */
@@ -60,9 +61,9 @@ export default function Week() {
   const { spaces, routines, workouts, programmes, weeks, off } = data;
   const spaceById = new Map(spaces.map((s) => [s.id, s]));
   const monday = addDays(weekStart(today), offset * 7);
-  const week = scheduleWeek(withTurns(routines, programmes, workouts, monday, today), workouts, monday, weeks, off);
+  const week = agendaWeek({ routines, programmes, workouts, weeks }, monday, today);
   const todayIndex = offset === 0 ? weekdayIndex(today) : -1;
-  const anything = anyDays(routines, programmes, off);
+  const anything = anyDays(routines, programmes, off) || programmes.some((p) => p.active && !p.repeats && p.slots.length > 0);
 
   const range = weekRangeLabel(monday);
   return (
@@ -117,26 +118,28 @@ export default function Week() {
                 ) : (
                   <div className={`wk-blocks${cells.length > 1 ? ' two' : ''}`}>
                     {cells.map((c) => {
-                      const space = spaceById.get(c.routine.spaceId);
-                      const a = activityOf(undefined, c.routine, { space: space?.name });
+                      const space = spaceById.get(c.spaceId);
+                      const a = activityOf(c.slot, c.routine, { programme: c.programme?.name, space: space?.name });
+                      // A programme's session opens itself once begun, else its programme.
+                      const to = !c.programme ? `/day/${date}/${c.routine!.id}` : c.workout ? `/workout/${c.workout.id}` : programmePath(c.programme.id);
                       // A small post-it in its space's paper: the space as its tag, the name, and
                       // its mark. Done and skipped are crossed through (docs/plans/warmer-look.md).
                       const crossed = c.state === 'done' || c.state === 'skipped';
                       return (
                         <Link
-                          key={c.routine.id}
-                          to={`/day/${date}/${c.routine.id}`}
+                          key={c.key}
+                          to={to}
                           className={`wk-block postit ${c.state}${crossed ? ' done' : ''}`}
                           style={{
                             ...paperStyle(space?.color),
                             ['--space' as string]: displayColour(space?.color),
-                            ['--tilt' as string]: `${tiltFor(`${date}${c.routine.id}`)}deg`,
+                            ['--tilt' as string]: `${tiltFor(`${date}${c.key}`)}deg`,
                           }}
-                          aria-label={`${c.routine.name}, ${activityLabel(a)}${STATE_WORD[c.state]}`}
+                          aria-label={`${c.title}, ${activityLabel(a)}${STATE_WORD[c.state]}`}
                         >
                           <span className="wb-text">
                             {space && <span className="postit-tag">{space.name}</span>}
-                            <b className="postit-title">{c.routine.name}</b>
+                            <b className="postit-title">{c.title}</b>
                           </span>
                           <BlockMark state={c.state} />
                         </Link>

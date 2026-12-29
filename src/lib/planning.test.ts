@@ -6,7 +6,6 @@ import {
   monthGrid,
   moveProgrammeDay,
   moveSlot,
-  plannedSessions,
   programmeCopy,
   repeatWeeks,
   routineCopy,
@@ -117,17 +116,6 @@ describe('calendar', () => {
     expect(monthGrid('2027-02')).toHaveLength(4); // 1 February 2027 is a Monday
     expect(shiftMonth('2026-12', 1)).toBe('2027-01');
     expect(shiftMonth('2026-01', -1)).toBe('2025-12');
-  });
-
-  it('lists what is still to do, skipping rest days and finished sessions', () => {
-    const p = { ...programme, slots: [...slots, { week: 2, day: 6, title: 'Rest', rest: true }] };
-    const planned = plannedSessions([p, { ...p, id: 'p2', active: false }], [workout({})]);
-    expect(planned.map((x) => `${x.date} ${x.slot.title}`)).toEqual(['2026-11-25 B', '2026-11-30 C', '2026-12-11 Old']);
-  });
-
-  it('leaves out a programme without calendar dates', () => {
-    expect(plannedSessions([{ ...programme, dated: false }], [])).toEqual([]);
-    expect(plannedSessions([{ ...programme, dated: true }], [])).toHaveLength(4);
   });
 
   it('keeps a copy on or off calendar dates as the original was', () => {

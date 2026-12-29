@@ -1,13 +1,13 @@
 import type { Exercise, Programme, Routine, RoutineItem, SetEntry, Workout } from '../db/schema';
-import { hasResult, methodIn, programmeWeek, straightIn, scheduleWeek, slotKey, type CellState, type WeekCell } from '../db/queries';
+import { hasResult, methodIn, straightIn, scheduleWeek, type CellState, type WeekCell } from '../db/queries';
 import { isoDate, weekDates, weekStart, weekdayIndex } from './dates';
 import { targetLine } from './prescription';
 import { shownAs } from './bodyweight';
 import { loggedLine } from './method';
 import type { WeekStart } from './weeks';
-import { offSchedule } from './schedule';
+import { agendaWeek } from './agenda';
 
-/** One routine's dot on the week strip. Solid when `done`, a ring when not. */
+/** One dot on the week strip: a routine's, or a programme session's. Solid when `done`, a ring when not. */
 export interface StripDot {
   routineId: string;
   /** The routine's space, so the screen can colour the dot. */
@@ -26,32 +26,15 @@ export interface StripDay {
 }
 
 /**
- * The seven days of the week starting `monday`, each with a dot per scheduled routine. It is the
- * Week page in miniature (built on `scheduleWeek`), so a solid dot here means a tick there. The
- * active programmes' sessions have dots too; those are not on the Week page.
+ * The seven days of the week starting `monday`, each with a dot for each thing on it. It is the Week
+ * page in miniature (`agendaWeek`), so a solid dot here means a tick there.
  */
-export function weekStrip(routines: Routine[], workouts: Workout[], monday: string, weeks?: WeekStart[], programmes: Programme[] = []): StripDay[] {
-  const week = scheduleWeek(routines, workouts, monday, weeks, offSchedule(routines, programmes));
-  const strip: StripDay[] = weekDates(monday).map((date, day) => ({
-    date,
+export function weekStrip(routines: Routine[], workouts: Workout[], monday: string, weeks?: WeekStart[], programmes: Programme[] = [], today = monday): StripDay[] {
+  return agendaWeek({ routines, programmes, workouts, weeks }, monday, today).map((items, day) => ({
+    date: weekDates(monday)[day],
     day,
-    dots: (week[day] ?? []).map((c) => ({
-      routineId: c.routine.id,
-      spaceId: c.routine.spaceId,
-      state: c.state,
-      done: c.state === 'done',
-    })),
+    dots: items.map((i) => ({ routineId: i.key, spaceId: i.spaceId, state: i.state, done: i.state === 'done' })),
   }));
-  for (const p of programmes) {
-    for (const { slot, date, workout } of programmeWeek(p, workouts, monday)) {
-      const dots = strip.find((d) => d.date === date)?.dots;
-      // A routine that is also on the weekly plan that day is one thing to do, so one dot.
-      if (!dots || dots.some((d) => d.routineId === slot.routineId)) continue;
-      const state = workout?.status === 'done' ? 'done' : workout ? 'skipped' : 'open';
-      dots.push({ routineId: `${p.id}:${slotKey(slot)}`, spaceId: p.spaceId, state, done: state === 'done' });
-    }
-  }
-  return strip;
 }
 
 /**

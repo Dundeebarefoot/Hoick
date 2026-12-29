@@ -1,5 +1,5 @@
 import { db, uid, type Programme, type ProgrammeSlot, type Routine, type Workout } from '../db/schema';
-import { closedSlots, isDated, slotDate, slotKey } from '../db/queries';
+import { isDated, slotDate, slotKey } from '../db/queries';
 import { addDays, isoDate, parseIso, weekdayIndex } from './dates';
 import { daysIn, readWeeks, WEEKS_KEY, type WeekLetter } from './weeks';
 
@@ -182,26 +182,3 @@ export const shiftMonth = (ym: string, by: number): string => {
   d.setMonth(d.getMonth() + by);
   return isoDate(d).slice(0, 7);
 };
-
-export interface Planned {
-  date: string;
-  programme: Programme;
-  slot: ProgrammeSlot;
-}
-
-/**
- * Sessions the active programmes still ask for, by date: neither done nor skipped, and not rest days.
- * A programme without calendar dates has no dates to put them on, so it is left out.
- */
-export function plannedSessions(programmes: Programme[], workouts: Workout[]): Planned[] {
-  const out: Planned[] = [];
-  for (const p of programmes) {
-    if (!p.active || !isDated(p)) continue;
-    const closed = closedSlots(p, workouts);
-    for (const slot of p.slots) {
-      if (slot.rest || slot.week > p.weeks || closed.has(slotKey(slot))) continue;
-      out.push({ date: slotDate(p, slot), programme: p, slot });
-    }
-  }
-  return out;
-}

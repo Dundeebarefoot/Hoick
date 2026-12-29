@@ -82,19 +82,6 @@ export function programmeDue(p: Programme, workouts: Workout[], today: string): 
   return earlierWeekThisWeek ? undefined : slot;
 }
 
-/** The programme's own week that holds the calendar week starting `monday`: its sessions, and how each stands. */
-export function programmeWeek(p: Programme, workouts: Workout[], monday: string): { slot: ProgrammeSlot; date: string; workout?: Workout }[] {
-  if (!p.active) return [];
-  const mine = workouts.filter((w) => w.programmeId === p.id);
-  const closed = closedSlots(p, mine);
-  const row = (slot: ProgrammeSlot, date: string) => ({ slot, date, workout: closed.get(slotKey(slot)) });
-  if (isDated(p)) return trainingSlots(p).map((s) => row(s, slotDate(p, s))).filter((r) => inWeek(r.date, monday));
-  // Without dates: the week worked on in these days, else the next one with something to do.
-  const now = mine.filter((w) => w.slotKey && inWeek(w.date, monday)).map((w) => Number(w.slotKey!.split('-')[0]));
-  const week = now.length ? Math.max(...now) : nextSlot(p, mine)?.week;
-  return trainingSlots(p).filter((s) => s.week === week).map((s) => row(s, addDays(monday, s.day)));
-}
-
 export type CellState = 'open' | 'done' | 'skipped' | 'resume';
 
 /** One routine on one day of the week. */
@@ -519,6 +506,8 @@ export interface ExerciseSession {
   date: string;
   workoutId: string;
   sets: SetEntry[];
+  /** A programme's lighter week. */
+  deload?: boolean;
   /** The EMOM, AMRAP or Intervals it was done as in that session, if any. */
   method?: ExerciseMethod;
   /** The ladder it was done straight through as in that session, if it was. */
@@ -529,16 +518,18 @@ export interface ExerciseSession {
 
 /** Every finished session an exercise was logged in, newest first. */
 export async function exerciseHistory(db: AppDB, exercise: Exercise): Promise<ExerciseSession[]> {
-  const logged = (await db.sets.where('exerciseId').equals(exercise.id).toArray()).filter(hasValue);
-  const ids = [...new Set(logged.map((r) => r.workoutId))];
-  const finished = new Map(
-    (await db.workouts.bulkGet(ids)).filter((w): w is Workout => w?.status === 'done').map((w) => [w.id, w]),
-  );
-  const done = new Set(finished.keys());
-  const rows = logged.filter((r) => done.has(r.workoutId));
+  const logged = await db.sets.where('exerciseId').equals(exercise.id).toArray();
+  return sessionsOfSets(logged, (await db.workouts.bulkGet([...new Set(logged.map((r) => r.workoutId))])).filter((w): w is Workout => !!w));
+}
+
+/** One exercise's sets as its finished sessions, newest first. */
+export function sessionsOfSets(sets: SetEntry[], workouts: Workout[]): ExerciseSession[] {
+  const finished = new Map(workouts.filter((w) => w.status === 'done').map((w) => [w.id, w]));
   const byWorkout = new Map<string, ExerciseSession>();
-  for (const r of rows) {
-    const s = byWorkout.get(r.workoutId) ?? { date: r.date, workoutId: r.workoutId, sets: [] };
+  for (const r of sets) {
+    const w = finished.get(r.workoutId);
+    if (!w || !hasValue(r)) continue;
+    const s = byWorkout.get(r.workoutId) ?? { date: r.date, workoutId: r.workoutId, sets: [], ...(w.deload ? { deload: true } : {}) };
     s.sets.push(r);
     byWorkout.set(r.workoutId, s);
   }
@@ -552,5 +543,6 @@ export async function exerciseHistory(db: AppDB, exercise: Exercise): Promise<Ex
     const item = itemIn(finished.get(s.workoutId), s.sets);
     if (item) s.item = item;
   });
-  return out.sort((a, b) => b.date.localeCompare(a.date));
+  const started = (s: ExerciseSession) => finished.get(s.workoutId)!.startedAt;
+  return out.sort((a, b) => b.date.localeCompare(a.date) || started(b) - started(a));
 }

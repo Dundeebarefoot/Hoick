@@ -4,7 +4,10 @@ import { Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Workout } from '../db/schema';
 import { isoDate, niceDate, parseIso } from '../lib/dates';
-import { monthGrid, plannedSessions, shiftMonth, type Planned } from '../lib/planning';
+import { monthGrid, shiftMonth } from '../lib/planning';
+import { plannedItems, type AgendaItem } from '../lib/agenda';
+import { sessionPath } from '../lib/today';
+import { getWeeks } from '../actions';
 import { Icon, Page } from '../ui';
 import { displayColour } from '../lib/colours';
 
@@ -19,19 +22,18 @@ export default function Calendar() {
   const [picked, setPicked] = useState(today);
 
   const data = useLiveQuery(async () => {
-    const [spaces, programmes, workouts] = await Promise.all([db.spaces.toArray(), db.programmes.toArray(), db.workouts.toArray()]);
-    return { spaces, programmes, workouts };
+    const [spaces, programmes, workouts, routines, weeks] = await Promise.all([db.spaces.toArray(), db.programmes.toArray(), db.workouts.toArray(), db.routines.toArray(), getWeeks()]);
+    return { spaces, programmes, workouts, routines, weeks };
   }, []);
   if (!data) return null;
 
   const color = new Map(data.spaces.map((s) => [s.id, displayColour(s.color)]));
   const logged = new Map<string, Workout[]>();
   for (const w of data.workouts) {
-    if (w.status === 'in_progress') continue;
     logged.set(w.date, [...(logged.get(w.date) ?? []), w]);
   }
-  const planned = new Map<string, Planned[]>();
-  for (const p of plannedSessions(data.programmes, data.workouts)) planned.set(p.date, [...(planned.get(p.date) ?? []), p]);
+  const planned = new Map<string, AgendaItem[]>();
+  for (const p of plannedItems(data, monthGrid(ym).map((week) => week[0]), today)) planned.set(p.date, [...(planned.get(p.date) ?? []), p]);
 
   const dayLogged = logged.get(picked) ?? [];
   const dayPlanned = planned.get(picked) ?? [];
@@ -72,8 +74,8 @@ export default function Calendar() {
               const done = logged.get(date) ?? [];
               const todo = planned.get(date) ?? [];
               const marks = [
-                ...done.map((w) => ({ key: w.id, kind: w.status === 'done' ? 'done' : 'skipped', c: color.get(w.spaceId) })),
-                ...todo.map((p) => ({ key: `${p.programme.id}${p.slot.week}-${p.slot.day}`, kind: 'planned', c: color.get(p.programme.spaceId) })),
+                ...done.map((w) => ({ key: w.id, kind: w.status === 'done' ? 'done' : w.status === 'skipped' ? 'skipped' : 'planned', c: color.get(w.spaceId) })),
+                ...todo.map((p) => ({ key: p.key, kind: 'planned', c: color.get(p.spaceId) })),
               ].slice(0, 4);
               const outside = !date.startsWith(ym);
               return (
@@ -113,23 +115,23 @@ export default function Calendar() {
       </div>
       <div className="card flush">
         {dayLogged.map((w) => (
-          <Link key={w.id} to={`/workout/${w.id}`} className="row">
+          <Link key={w.id} to={w.status === 'in_progress' ? sessionPath(w) : `/workout/${w.id}`} className="row">
             <span className="dot" style={{ ['--space' as string]: color.get(w.spaceId) }} />
             <div className="grow">
               <div className="title">{w.title}</div>
               <div className="sub">
-                {[w.minutes != null && `${w.minutes} min`, w.rpe != null && `RPE ${w.rpe}`].filter(Boolean).join(' · ') || 'Logged'}
+                {[w.minutes != null && `${w.minutes} min`, w.rpe != null && `RPE ${w.rpe}`].filter(Boolean).join(' · ') || (w.status === 'in_progress' ? '' : 'Logged')}
               </div>
             </div>
-            <span className={`badge${w.status === 'done' ? ' ok' : ''}`}>{w.status === 'done' ? 'Done' : 'Skipped'}</span>
+            <span className={`badge${w.status === 'done' ? ' ok' : ''}`}>{w.status === 'done' ? 'Done' : w.status === 'skipped' ? 'Skipped' : 'In progress'}</span>
           </Link>
         ))}
         {dayPlanned.map((p) => (
-          <Link key={`${p.programme.id}${p.slot.week}-${p.slot.day}`} to={programmePath(p.programme.id)} className="row">
-            <span className="dot" style={{ ['--space' as string]: color.get(p.programme.spaceId) }} />
+          <Link key={p.key} to={p.programme ? programmePath(p.programme.id) : `/day/${p.date}/${p.routine!.id}`} className="row">
+            <span className="dot" style={{ ['--space' as string]: color.get(p.spaceId) }} />
             <div className="grow">
-              <div className="title">{p.slot.title}</div>
-              <div className="sub">{p.programme.name}</div>
+              <div className="title">{p.title}</div>
+              {p.programme && <div className="sub">{p.programme.name}</div>}
             </div>
             <span className="badge">{p.date < today ? 'Missed' : 'Planned'}</span>
           </Link>

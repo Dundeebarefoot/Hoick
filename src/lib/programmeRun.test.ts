@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db, type Exercise, type Programme, type Routine, type SetEntry, type Workout } from '../db/schema';
-import { lastItemFor, lastNotes, lastTime, programmeWeek, slotDate } from '../db/queries';
+import { lastItemFor, lastNotes, lastTime, slotDate } from '../db/queries';
 import { startWorkout } from '../actions';
 import { addExercise, changePlan, removeExercise, reorderItems, routineChoice, swapExercise, updateRoutine } from './logging';
 import { weekStrip } from './today';
@@ -116,12 +116,6 @@ it('fills a dated programme by its real dates, whatever day it starts on', () =>
 });
 
 describe('the programme on the week strip', () => {
-  it('shows the week it is up to', () => {
-    const done = [session('1-0', '2026-12-28'), session('1-2', '2026-12-30')];
-    expect(programmeWeek(programme(), done, '2026-12-28').map((r) => [r.date, r.workout?.status])).toEqual([['2026-12-28', 'done'], ['2026-12-30', 'done']]);
-    expect(programmeWeek(programme(), done, '2027-01-04').map((r) => r.slot.week)).toEqual([2, 2]);
-    expect(programmeWeek(programme({ active: false }), done, '2027-01-04')).toEqual([]);
-  });
   it('gives a routine on both plans one dot', () => {
     const strip = weekStrip([{ ...routine, days: [0] }], [], '2026-12-28', undefined, [programme()]);
     expect(strip.map((d) => d.dots.length)).toEqual([1, 0, 1, 0, 0, 0, 0]);

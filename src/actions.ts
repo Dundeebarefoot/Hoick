@@ -228,6 +228,12 @@ export async function newRoutine({ spaceId, programmeId, days, letter = 'A' }: N
   return r.id;
 }
 
+/** A routine to begin with, from a fresh install. One begun before and left empty is used again. Gives back its id. */
+export async function firstRoutine(): Promise<string> {
+  const empty = (await db.routines.toArray()).find((r) => !r.items.length && !r.programmeId);
+  return empty?.id ?? newRoutine({ spaceId: await ensureSpace() });
+}
+
 /**
  * Put a single exercise on some weekdays: a routine with just that exercise, named after it and
  * flagged `single` so the routine lists leave it out. If the place already has a single of that

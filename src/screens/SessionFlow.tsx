@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent, type React
 import { Link, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Exercise, type ExerciseMethod, type Routine, type RoutineItem, type SetEntry, type Side, type Space, type Workout } from '../db/schema';
-import { describeParts, formatSeconds, formatWeight, hasValue, lastNotes, lastTime, hasResult, loadCount, methodIn, straightIn, type LastTime, loadNumber, repsNumber, targetMetres, targetSeconds } from '../db/queries';
+import { describeParts, formatSeconds, formatWeight, hasValue, lastNotes, lastTime, hasResult, summariseSets, loadCount, methodIn, straightIn, type LastTime, loadNumber, repsNumber, targetMetres, targetSeconds } from '../db/queries';
 import { isoDate, niceDate } from '../lib/dates';
 import { countdownPhases } from '../lib/timer';
 import { attachedFormat, lightWeight } from '../lib/deload';
@@ -38,7 +38,6 @@ import {
   swapExercise,
   changePlan,
   writeBack,
-  type Column,
   type ListChange,
   type SetValues,
 } from '../lib/logging';
@@ -48,11 +47,13 @@ import { routineFromWorkout } from '../lib/planning';
 import { ExercisePicture } from '../icons';
 import { exercisePath } from '../lib/restReturn';
 import { useTimer, useTimerPrefs } from '../timerContext';
-import { Chips, Field, Icon, NumInput, SectionTitle, Sheet, parseDuration, parseSigned, useBusy, useFeedback } from '../ui';
+import { Chips, Field, Icon, NumInput, SectionTitle, Sheet, useBusy, useFeedback } from '../ui';
 import { ExercisePicker } from './RoutineEdit';
 import { readyToGoUp } from '../lib/shortfall';
 import { moveSession } from '../lib/elsewhere';
 import { SwapSheet } from './SwapSheet';
+import { FixSet } from './FixSet';
+import { commitTyping, HeroStepper, heroColumn, LineStepper } from './Steppers';
 import { useSessionLength } from '../useSessionLength';
 import { VideoButton } from './Exercises';
 import { ExerciseTimerButton, ExerciseTimerRow, ExerciseTimerSheets, TimerBar, usePresets, type TimerSheet } from './ExerciseTimer';
@@ -99,129 +100,6 @@ interface Slot {
 }
 
 const keyOf = (s: Slot): string => `${s.setNo}${s.side ?? ''}`;
-
-/* ── The numbers to log: one large, the rest as small lines ─ */
-
-/**
- * "Reps hero" (design review, question 3): the value that changes most from set to set is the one
- * large number. Reps (or rounds) when the exercise has them, else the time or the distance; the
- * weight is never the large one.
- */
-const heroColumn = (cols: Column[]): Column => cols.find((c) => c.key !== 'weight') ?? cols[0];
-
-/** Commit anything still being typed before stepping from it. */
-const commitTyping = () => (document.activeElement as HTMLElement | null)?.blur?.();
-
-/** The large number, with large − and + either side and its word ("reps") under it. */
-function HeroStepper({
-  col,
-  name,
-  value,
-  caption,
-  onType,
-  onBump,
-}: {
-  col: Column;
-  name: string;
-  value: number | undefined;
-  /** The word under the number, when the column's own would not say enough. */
-  caption?: string;
-  onType: (v: number | undefined) => void;
-  onBump: (by: number) => void;
-}) {
-  const time = col.key === 'seconds';
-  const word = col.label.toLowerCase();
-  const under = time ? 'time' : col.key === 'metres' ? 'metres' : word;
-  const bump = (by: number) => {
-    commitTyping();
-    onBump(by);
-  };
-  return (
-    <div className="hero-stepper">
-      <button type="button" className="hero-pm" aria-label={`Less ${word}`} onClick={() => bump(-col.step)}>
-        {Icon.minus}
-      </button>
-      <div className="hero-value">
-        <NumInput
-          className="bignum"
-          ariaLabel={`${name} ${col.label}`}
-          value={value}
-          placeholder="0"
-          parse={time ? parseDuration : undefined}
-          format={time ? fmtDuration : undefined}
-          onCommit={onType}
-        />
-        <span className="hero-word">{caption ?? under}</span>
-      </div>
-      <button type="button" className="hero-pm" aria-label={`More ${word}`} onClick={() => bump(col.step)}>
-        {Icon.plus}
-      </button>
-    </div>
-  );
-}
-
-/**
- * A smaller value on one line, "− 12 kg +": the weight, usually. For a body weight exercise it is
- * what is added, "Body weight + 10 kg", with the total under it when the body weight is known.
- */
-function LineStepper({
-  col,
-  name,
-  value,
-  body,
-  hand,
-  times,
-  onType,
-  onBump,
-}: {
-  col: Column;
-  name: string;
-  value: number | undefined;
-  /** A body weight exercise: the weight is added to the body's. */
-  body?: { total?: number };
-  /** With a different weight in each hand: which one this is. */
-  hand?: string;
-  /** How many of this weight there are, shown before it: "2 × 16 kg". */
-  times?: number;
-  onType: (v: number | undefined) => void;
-  onBump: (by: number) => void;
-}) {
-  const word = `${col.label.toLowerCase()}${hand ? `, ${hand}` : ''}`;
-  const bump = (by: number) => {
-    commitTyping();
-    onBump(by);
-  };
-  return (
-    <div className="line-stepper">
-      <button type="button" className="line-pm" aria-label={`Less ${word}`} onClick={() => bump(-col.step)}>
-        {Icon.minus}
-      </button>
-      {body ? (
-        <div className="body-value">
-          <small>Body weight</small>
-          <NumInput
-            className="line-value"
-            ariaLabel={`${name} ${col.label}`}
-            value={value ?? 0}
-            unit={col.unit}
-            parse={parseSigned}
-            format={(n) => `${n < 0 ? '−' : '+'} ${Math.abs(n)}`}
-            onCommit={(v) => onType(v ?? 0)}
-          />
-          {body.total != null && <small>{body.total} kg in all</small>}
-        </div>
-      ) : (
-        <div className="line-middle">
-          {times && <span className="times">{times} ×</span>}
-          <NumInput className="line-value" ariaLabel={`${name} ${col.label}${hand ? `, ${hand}` : ''}`} value={value} placeholder="0" unit={col.unit} onCommit={onType} />
-        </div>
-      )}
-      <button type="button" className="line-pm" aria-label={`More ${word}`} onClick={() => bump(col.step)}>
-        {Icon.plus}
-      </button>
-    </div>
-  );
-}
 
 /**
  * What the Log button says. **Log & rest** when logging the set starts a rest (the owner, 29 December
@@ -308,6 +186,9 @@ export function FocusExercise({
   pin,
   inGroup,
   onLeaveTimer,
+  justLogged,
+  onFix,
+  fixing,
 }: {
   workout: Workout;
   /** The exercise's plan as shown: with `pin`, the attached timer's format, not yet saved. */
@@ -344,6 +225,11 @@ export function FocusExercise({
   rest?: number;
   /** Lengthen or shorten the rest, by seconds. */
   onRest: (by: number) => void;
+  /** The set just logged, in words, for the rest screen. Tapping it corrects it (`onFix`). */
+  justLogged?: string;
+  onFix: () => void;
+  /** The sheet that corrects it is open. */
+  fixing: boolean;
   /** The exercise's timer, shown in its details. Given a function that closes the details. */
   timerRow?: (close: () => void) => ReactNode;
 }) {
@@ -610,11 +496,13 @@ export function FocusExercise({
     setInfo(false);
   };
   const anyLogged = slots.some((s) => slotLogged(s));
+  /** The sets done so far, written as last time's are, to compare at a glance. */
+  const soFar = loggedLine(entries.filter(hasResult).sort((a, b) => a.setNo - b.setNo), shown, item.method, straight ? item : undefined);
 
   const pos = timer.position;
   const resting = timer.active && timer.name === REST_TIMER && !!pos && !pos.done;
   // The rest screen goes dark when left alone (not while a sheet is open over it).
-  const { pocket, touched } = usePocket(resting && !info && !formatOpen);
+  const { pocket, touched } = usePocket(resting && !info && !formatOpen && !fixing);
 
   const summary = itemLine(item) || exercise.equipment;
 
@@ -756,15 +644,23 @@ export function FocusExercise({
   if (resting && pos) {
     const total = pos.phase?.seconds ?? 1;
     const ring = 2 * Math.PI * 126;
-    const doneHere = setsDone(item, entries);
     const left = formatSeconds(Math.ceil(pos.remaining));
     return (
       <>
         <div className="s-body rest" onPointerDown={touched}>
-          <span className="logged-chip">
-            {Icon.check}
-            {doneHere ? `Set ${doneHere} logged` : 'Exercise done'}
-          </span>
+          {justLogged ? (
+            // A slip is easiest to put right now. The rest carries on under the sheet.
+            <button type="button" className="logged-chip" aria-label={`Logged: ${justLogged}. Correct it`} onClick={onFix}>
+              {Icon.check}
+              {justLogged}
+              {Icon.pencil}
+            </button>
+          ) : (
+            <span className="logged-chip">
+              {Icon.check}
+              Exercise done
+            </span>
+          )}
           <div className="rest-ring">
             <svg viewBox="0 0 280 280" aria-hidden>
               <circle className="track" cx="140" cy="140" r="126" />
@@ -1243,12 +1139,25 @@ export function FocusExercise({
             </p>
           )}
 
-          {/* What there is to match or beat, with any miss. Its date is under ⓘ. */}
-          {current != null && last && (
-            <p className="last-line">
-              Last time <Result exercise={exercise} was={last} />
-              {!anyLogged && !workout.deload && readyToGoUp(last, exercise) && <ReadyUp />}
-            </p>
+          {/* What there is to match or beat, with any miss, and how today is going. Its date is under ⓘ. */}
+          {(last || soFar) && (
+            <dl className="last-line">
+              {last && (
+                <>
+                  <dt>Last time</dt>
+                  <dd>
+                    <Result exercise={exercise} was={last} />
+                    {!anyLogged && !workout.deload && readyToGoUp(last, exercise) && <ReadyUp />}
+                  </dd>
+                </>
+              )}
+              {soFar && (
+                <>
+                  <dt>{workout.date === isoDate() ? 'Today' : 'This time'}</dt>
+                  <dd>{soFar}</dd>
+                </>
+              )}
+            </dl>
           )}
 
           {current != null && sides.length > 1 && (
@@ -2116,6 +2025,7 @@ export function ExerciseFlow({
   // The exercise's ⓘ sheet (logging set by set): everything not needed for the next set.
   const [info, setInfo] = useState(false);
   const [swapping, setSwapping] = useState(false);
+  const [fixing, setFixing] = useState(false);
   const { todayOrRoutine, done } = useRoutineQuestion(w, routine, exercises, sets);
   const presets = usePresets();
   const run = useMethodRun();
@@ -2146,6 +2056,12 @@ export function ExerciseFlow({
   }
 
   const nameOf = (i: RoutineItem) => exerciseById.get(i.exerciseId)?.name ?? 'Exercise';
+  // The set logged last, which in a superset may be another exercise's: what the rest screen offers to correct.
+  const latest = sets.filter((s) => hasResult(s) && items.some((i) => i.id === s.itemId)).reduce<SetEntry | undefined>((a, b) => ((b.at ?? 0) > (a?.at ?? 0) ? b : a), undefined);
+  const latestItem = latest && items.find((i) => i.id === latest.itemId);
+  const latestExercise = latestItem && exerciseById.get(latestItem.exerciseId);
+  const latestSides = latest ? sets.filter((s) => s.itemId === latest.itemId && s.setNo === latest.setNo && hasResult(s)) : [];
+  const latestName = latest && latestExercise && `${latestItem === item ? 'Set' : `${latestExercise.name}, set`} ${latest.setNo}`;
   const group = item.group ? items.filter((i) => i.group === item.group) : [item];
   const groupNote = group.length > 1 ? `${group.length > 2 ? 'Circuit' : 'Superset'}, ${group.indexOf(item) + 1} of ${group.length}` : undefined;
   const restFor = (i: RoutineItem) => i.rest ?? group.find((g) => g.rest)?.rest;
@@ -2291,6 +2207,9 @@ export function ExerciseFlow({
           after={follows}
           rest={restFor(item)}
           onRest={(by) => void changeRest(item, by)}
+          justLogged={latestName && `${latestName} · ${summariseSets(latestSides, shownAs(latestExercise!))}`}
+          onFix={() => setFixing(true)}
+          fixing={fixing}
           timerRow={(close) => (
             <ExerciseTimerRow
               exercise={exercise}
@@ -2335,6 +2254,11 @@ export function ExerciseFlow({
             </button>
           </div>
         </>
+      )}
+
+      {/* Here rather than on the rest screen, so it stays open if the rest ends first. */}
+      {fixing && latest && latestItem && latestExercise && (
+        <FixSet workout={w} item={latestItem} exercise={latestExercise} entries={latestSides} weights={space?.weights} onClose={() => setFixing(false)} />
       )}
 
       {swapping && (

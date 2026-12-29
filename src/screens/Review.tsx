@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, type Exercise, type Track } from '../db/schema';
-import { hasValue } from '../db/queries';
+import { db, type Exercise, type SetEntry, type Track } from '../db/schema';
+import { sessionsOfSets } from '../db/queries';
+import { compareLatest } from '../lib/compare';
+import { shownAs } from '../lib/bodyweight';
 import { BarChart, LineChart, type Point } from '../charts';
 import { isoDate, niceDate } from '../lib/dates';
 import { CATEGORIES, CATEGORY_LABEL, categoryOf } from '../lib/categories';
@@ -89,7 +91,7 @@ function Running({ tracks }: { tracks: Track[] }) {
 }
 
 /** Every exercise you have logged, by section, to open its chart. */
-function ExerciseIndex({ exercises, counts }: { exercises: Exercise[]; counts: Map<string, { n: number; last: string }> }) {
+function ExerciseIndex({ exercises, counts }: { exercises: Exercise[]; counts: Map<string, { n: number; last: string; words?: string }> }) {
   const [q, setQ] = useState('');
   const needle = q.trim().toLowerCase();
   const done = exercises.filter((e) => counts.has(e.id) && (!needle || e.name.toLowerCase().includes(needle)));
@@ -112,7 +114,7 @@ function ExerciseIndex({ exercises, counts }: { exercises: Exercise[]; counts: M
                     <div className="grow">
                       <div className="title">{e.name}</div>
                       <div className="sub">
-                        {k.n} session{k.n === 1 ? '' : 's'} · last {niceDate(k.last, today)}
+                        {niceDate(k.last, today)} · {k.words ?? `${k.n} session${k.n === 1 ? '' : 's'}`}
                       </div>
                     </div>
                     {Icon.chevRight}
@@ -139,16 +141,17 @@ export default function Review() {
       db.tracks.toArray(),
     ]);
     const done = new Set(workouts.map((w) => w.id));
-    const counts = new Map<string, { n: number; last: string; seen: Set<string> }>();
+    const byExercise = new Map<string, SetEntry[]>();
     for (const s of sets) {
-      if (!done.has(s.workoutId) || !hasValue(s)) continue;
-      const c = counts.get(s.exerciseId) ?? { n: 0, last: s.date, seen: new Set<string>() };
-      if (!c.seen.has(s.workoutId)) {
-        c.seen.add(s.workoutId);
-        c.n++;
-      }
-      if (s.date > c.last) c.last = s.date;
-      counts.set(s.exerciseId, c);
+      const list = byExercise.get(s.exerciseId);
+      if (list) list.push(s);
+      else byExercise.set(s.exerciseId, [s]);
+    }
+    // Each exercise's latest day, and how it went against the time before.
+    const counts = new Map<string, { n: number; last: string; words?: string }>();
+    for (const e of exercises) {
+      const sessions = sessionsOfSets(byExercise.get(e.id) ?? [], workouts);
+      if (sessions.length) counts.set(e.id, { n: sessions.length, last: sessions[0].date, words: compareLatest(sessions, shownAs(e))?.words });
     }
     return { exercises, counts, tracks: tracks.filter((t) => done.has(t.workoutId)) };
   }, []);

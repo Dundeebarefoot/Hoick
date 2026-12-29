@@ -85,6 +85,7 @@ import { isPair, ownedFor, sizesFor, stepSize } from '../lib/weights';
 import { displayColour } from '../lib/colours';
 import { paperStyle } from '../lib/paper';
 import { whatFollows, type AfterSet } from '../lib/afterSet';
+import { nextItem } from '../lib/nextItem';
 import { shortOf } from '../lib/shortfall';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -223,14 +224,14 @@ function LineStepper({
 }
 
 /**
- * What the Log button says. It just says **Rest** when logging the set starts a rest (the owner's
- * decision, `docs/plans/rest-timer.md` step 2), else **Log**. What follows otherwise ("then
- * right", "then Pull-ups") is shown on the button's right.
+ * What the Log button says. **Log & rest** when logging the set starts a rest (the owner, 29 December
+ * 2026: just "Rest" did not say that it saves the set), else **Log**. What follows (how long the rest
+ * is, "then right", "then Pull-ups") is shown on the button's right.
  */
 function logLabel({ editing, setNo, side, rests }: { editing: boolean; setNo: number; side: string; rests?: boolean }): string {
   const sideWord = side ? `, ${side}` : '';
   if (editing) return `Update set ${setNo}${sideWord}`;
-  return rests ? 'Rest' : `Log${sideWord}`;
+  return rests ? 'Log & rest' : `Log${sideWord}`;
 }
 
 /* ── One exercise at a time: log a set, rest, repeat ──────── */
@@ -271,7 +272,7 @@ function Result({ exercise, was }: { exercise: Exercise; was: Pick<LastTime, 'se
   return (
     <>
       {loggedLine(was.sets, shownAs(exercise), was.method, was.straight)}
-      {short && <span className="short"> · short of {short}</span>}
+      {short && <> · <span className="short">short of {short}</span></>}
     </>
   );
 }
@@ -1352,7 +1353,7 @@ export function FocusExercise({
             >
               <span>{logLabel({ editing, setNo: current, side: sideWord, rests: follows?.kind === 'rest' })}</span>
               <span className="then">
-                {!closesSet ? `then ${otherSide}` : follows?.kind === 'turn' ? `then ${follows.name}` : ''}
+                {!closesSet ? `then ${otherSide}` : follows?.kind === 'turn' ? `then ${follows.name}` : follows?.kind === 'rest' ? formatSeconds(follows.seconds) : ''}
                 {Icon.arrow}
               </span>
             </button>
@@ -1706,12 +1707,16 @@ export function RoutineList({
     }
   };
 
+  // The one to do now stands out, and Finish session steps back until there is none left.
+  const upNext = live && !locked ? nextItem(items, sets, (i) => !!w && itemFinished(w, i, entriesFor(i))) : undefined;
+
   // The name, its picture and one quiet line: what was logged in this session, else what was done
   // last time, with any miss (the owner, 27 December 2026; before that, only the name).
   // A finished one is ticked; a day still to come cannot be opened.
   const rowFor = (i: RoutineItem) => {
     const ex = exerciseById.get(i.exerciseId)!;
     const done = !!w && itemFinished(w, i, entriesFor(i));
+    const next = i.id === upNext;
     const entries = entriesFor(i).filter(hasValue).sort((a, b) => a.setNo - b.setNo || (a.side ?? '').localeCompare(b.side ?? ''));
     const last = before?.last.get(i.exerciseId);
     // Still going, so not short of anything yet: its plan is left out until it is finished.
@@ -1734,16 +1739,16 @@ export function RoutineList({
           )}
         </span>
         {!today && !done && live && !w?.deload && readyToGoUp(last, ex) && <ReadyUp />}
-        {done ? <span className="block-mark">{Icon.check}</span> : !locked && Icon.chevRight}
+        {done ? <span className="block-mark">{Icon.check}</span> : next ? <span className="next-mark">{Icon.play}</span> : !locked && Icon.chevRight}
       </>
     );
-    const label = `${ex.name}${done ? ', finished' : ''}`;
+    const label = `${ex.name}${done ? ', finished' : next ? ', next' : ''}`;
     return locked ? (
       <div key={i.id} className={`ex-row${done ? ' done' : ''}`} aria-label={label}>
         {body}
       </div>
     ) : (
-      <button key={i.id} type="button" className={`ex-row${done ? ' done' : ''}`} aria-label={label} onClick={() => void open(i)}>
+      <button key={i.id} type="button" className={`ex-row${done ? ' done' : next ? ' next paper' : ''}`} style={next ? paperStyle(space?.color) : undefined} aria-label={label} onClick={() => void open(i)}>
         {body}
       </button>
     );
@@ -1830,7 +1835,7 @@ export function RoutineList({
 
       {live && !locked && (
         <div className="s-foot">
-          <button className="btn primary big block" onClick={() => setSheet('wrap')}>
+          <button className={`btn big block${upNext ? '' : ' primary'}`} onClick={() => setSheet('wrap')}>
             Finish session
           </button>
         </div>

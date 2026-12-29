@@ -148,7 +148,8 @@ reported: heard it? music paused or dipped? how late? Results go here.
 - **The alarm test card** (still in Settings until step 4) now offers "Old
   beep", "Loud trial alarm" and "New alarm" side by side, so the owner can
   compare them over music.
-- **The button:** reads **Rest** when logging the set starts a rest, with
+- **The button** (changed 29 December 2026, with the owner's yes: it now reads
+  **Log & rest**, with the length of the rest on its right): reads **Rest** when logging the set starts a rest, with
   no note on its right (its spoken label says "Log set 1 and rest 1:00");
   **Log** otherwise (last set, no rest set, a finished session); "Log,
   left · then right" on a first side; "Log · then Pull-ups" in a superset.

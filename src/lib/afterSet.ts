@@ -1,6 +1,6 @@
 // What follows a logged set on the exercise screen (docs/plans/rest-timer.md, step 2).
-// One rule, used twice: for the Log button's words ("Rest" when a rest follows, else
-// "Log") and for what actually happens when the set is logged, so the two never
+// One rule, used twice: for the Log button's words ("Log & rest" when a rest follows,
+// else "Log") and for what actually happens when the set is logged, so the two never
 // disagree.
 
 export type AfterSet =

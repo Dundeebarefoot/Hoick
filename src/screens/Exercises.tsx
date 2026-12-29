@@ -572,7 +572,7 @@ export function ExerciseDetail() {
               <div className="title">{loggedLine(h.sets, shownAs(e), h.method, h.straight)}</div>
               <div className="sub">
                 {niceDate(h.date)}
-                {shortOf(h.item, e, h.sets) && <span className="short"> · short of {shortOf(h.item, e, h.sets)}</span>}
+                {shortOf(h.item, e, h.sets) && <> · <span className="short">short of {shortOf(h.item, e, h.sets)}</span></>}
                 {e.parts?.length && totalRounds(h.sets) ? ` · ${complexTotals(e.parts, totalRounds(h.sets))}` : ''}
               </div>
             </div>

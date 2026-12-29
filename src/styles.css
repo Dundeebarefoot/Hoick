@@ -4095,6 +4095,37 @@ button {
   color: var(--muted);
 }
 
+/* The exercise to do now: its place's paper, and the play mark of a card on Today. */
+.list > .ex-row.next {
+  background: var(--paper);
+  color: var(--paper-ink);
+}
+
+.ex-row.next small {
+  color: var(--paper-tag);
+}
+
+.next-mark {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.next-mark .ico {
+  width: 14px;
+  height: 14px;
+}
+
+/* When the line wraps, "short of 3 × 8" goes to the second row whole. */
+.short {
+  display: inline-block;
+}
+
 .ex-row > .ico {
   color: var(--faint);
 }

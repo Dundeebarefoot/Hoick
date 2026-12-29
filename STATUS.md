@@ -3,6 +3,16 @@
 Last updated 28 December 2026. Work happens on `further-development`;
 pushing it to `main` publishes the app (see `CLAUDE.md`).
 
+## 29 December 2026: Log & rest, and the next exercise
+
+- The button that saves a set and starts the rest reads **Log & rest**, with the length
+  of the rest on its right. It said only "Rest".
+- In a routine, **the exercise to do now** has its place's paper colour and a play mark
+  (`src/lib/nextItem.ts`): the one under way, else the first not finished; in a superset,
+  whose turn it is. "Finish session" is quieter until every exercise is finished.
+
+Checked in a desktop browser at 375 and 320 px, light and dark, not on a phone.
+
 ## 28 December 2026: the log records only what was done
 
 An outside review of `e45b7dc` made nine findings. All were real; all are fixed, with

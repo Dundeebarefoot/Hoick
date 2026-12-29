@@ -2,11 +2,11 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent, type React
 import { Link, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Exercise, type ExerciseMethod, type Routine, type RoutineItem, type SetEntry, type Side, type Space, type Workout } from '../db/schema';
-import { describeParts, formatSeconds, formatWeight, hasValue, lastNotes, lastTime, loadCount, methodIn, straightIn, type LastTime, loadNumber, repsNumber, targetMetres, targetSeconds } from '../db/queries';
+import { describeParts, formatSeconds, formatWeight, hasValue, lastNotes, lastTime, hasResult, loadCount, methodIn, straightIn, type LastTime, loadNumber, repsNumber, targetMetres, targetSeconds } from '../db/queries';
 import { isoDate, niceDate } from '../lib/dates';
 import { countdownPhases } from '../lib/timer';
 import { attachedFormat, lightWeight } from '../lib/deload';
-import { expectedLoad, lastTimeSet } from '../lib/nextSet';
+import { expectedLoad, lastTimeSet, setsToRepeat } from '../lib/nextSet';
 import { attachedTimer } from '../lib/exerciseTimer';
 import { buildWorkoutContext } from '../lib/claude';
 import {
@@ -30,6 +30,9 @@ import {
   setCount,
   setsDone,
   setItemRest,
+  setSessionDate,
+  finishSession,
+  type SessionAnswers,
   SIDES,
   sidesOf,
   swapExercise,
@@ -410,7 +413,7 @@ export function FocusExercise({
   // One slot to fill per set, or two when left and right are logged apart.
   const sides = sidesOf(item);
   const slots: Slot[] = range.flatMap((setNo) => sides.map((side) => ({ setNo, side })));
-  const slotLogged = (s: Slot) => entries.find((e) => e.setNo === s.setNo && e.side === s.side && hasValue(e));
+  const slotLogged = (s: Slot) => entries.find((e) => e.setNo === s.setNo && e.side === s.side && hasResult(e));
   /** A set is logged once every side of it is. Gives back its first entry. */
   const logged = (setNo: number) =>
     sides.every((side) => slotLogged({ setNo, side })) ? slotLogged({ setNo, side: sides[0] }) : undefined;
@@ -510,6 +513,13 @@ export function FocusExercise({
     return `${side('L')} / ${side('R')}`;
   };
 
+  /** A weight alone is not a set done: it needs its reps (or rounds, time or distance). Says so if not. */
+  const canLog = (v: SetValues): boolean => {
+    if (hasResult(v)) return true;
+    toast(`Enter the ${hero.label.toLowerCase()} first.`);
+    return false;
+  };
+
   const log = async () => {
     if (!slot || Date.now() - lastLogAt < DOUBLE_TAP_MS) return;
     lastLogAt = Date.now();
@@ -522,11 +532,7 @@ export function FocusExercise({
     }
   };
   const logSlot = async (slot: Slot) => {
-    // An added weight alone is not a set: a body weight exercise needs its reps.
-    if (!cols.some((c) => vals[c.key] != null && !(bw && c.key === 'weight'))) {
-      toast('Enter a value first.');
-      return;
-    }
+    if (!canLog(vals)) return;
     const fill: SetValues = {};
     for (const key of keys) fill[key] = vals[key];
     if (amrap) {
@@ -576,13 +582,27 @@ export function FocusExercise({
     onPlanChanged(await writeBack(workout.id, item.id, ['sets', 'repsBySet']));
   };
 
-  /** Log every set still open exactly as last time: one tap for a session that repeats the last. */
+  /** The sets done last time that are still open: what "Same as last time" logs. */
+  const repeats = setsToRepeat(slots.filter((s) => !slotLogged(s)), (last?.sets ?? []).filter(hasResult));
+  /**
+   * Log the sets done last time, exactly as they were: one tap for a session that repeats the last.
+   * Sets planned but not done then stay open. All are saved or none.
+   */
   const repeatLast = async () => {
-    for (const s of slots.filter((x) => !slotLogged(x))) {
-      const v = expected(s);
-      const fill: SetValues = {};
-      for (const key of keys) if (v[key] != null) fill[key] = v[key];
-      if (Object.keys(fill).length) await saveSet(workout, item, exercise, s.setNo, fill, s.side);
+    try {
+      await db.transaction('rw', db.sets, db.settings, async () => {
+        for (const { slot: s, from } of repeats) {
+          const fill: SetValues = {};
+          for (const key of keys) if (from[key] != null) fill[key] = from[key];
+          // The two things that are never last time's: one round of the clock is one round, and a deload is lighter.
+          if (clockRounds) fill.reps = 1;
+          if (workout.deload) for (const key of ['weight', 'weight2'] as const) if (fill[key] != null) fill[key] = lightWeight(fill[key]!, workout.deload);
+          await saveSet(workout, item, exercise, s.setNo, fill, s.side);
+        }
+      });
+    } catch {
+      toast('That did not save. Try again.');
+      return;
     }
     setDraft({});
     setPicked(undefined);
@@ -613,7 +633,7 @@ export function FocusExercise({
       )}
       {/* Only from the same kind of ladder: one total a time through can't copy left and right
           rung by rung, nor the other way round. */}
-      {last && !anyLogged && current != null && straight === !!last.straight && (
+      {last && repeats.length > 0 && !anyLogged && current != null && straight === !!last.straight && (
         <button type="button" className="same-last" onClick={repeatLast}>
           {Icon.check}
           <span>Same as last time, every set</span>
@@ -845,6 +865,9 @@ export function FocusExercise({
     );
   });
 
+  /** End the run now. If its last rounds do not save it stays, paused, to end again. */
+  const endEarly = () => endMethodRun(timer).catch(() => toast('That did not save. Try again.'));
+
   /** What each round is done at, small: "15 reps · 24 kg". */
   const roundWhat = (v: SetValues) =>
     [hero, ...lines]
@@ -921,7 +944,7 @@ export function FocusExercise({
               Resume
             </button>
           )}
-          <button className="quiet" onClick={() => void endMethodRun(timer)}>
+          <button className="quiet" onClick={() => void endEarly()}>
             End early
           </button>
         </div>
@@ -994,7 +1017,7 @@ export function FocusExercise({
               Resume
             </button>
           )}
-          <button className="quiet" onClick={() => void endMethodRun(timer)}>
+          <button className="quiet" onClick={() => void endEarly()}>
             End early
           </button>
         </div>
@@ -1010,10 +1033,7 @@ export function FocusExercise({
     for (const key of keys) fill[key] = vals[key];
     // Not a number left over from correcting one round: every round of the run saves 1.
     if (clockRounds) fill.reps = 1;
-    if (!cols.some((c) => fill[c.key] != null)) {
-      toast('Enter a value first.');
-      return;
-    }
+    if (!canLog(fill)) return;
     startMethodRun(timer, {
       workoutId: workout.id,
       itemId: item.id,
@@ -1616,6 +1636,13 @@ export function RoutineList({
   };
 
   const patch = (changes: Partial<Workout>) => (w ? db.workouts.update(w.id, changes) : Promise.resolve(0));
+  // Finishing without opening an exercise: the session begins only on Save, so the answers wait here.
+  const [answers, setAnswers] = useState<SessionAnswers>({});
+  const answer = (changes: SessionAnswers) => {
+    if (!w) return setAnswers((a) => ({ ...a, ...changes }));
+    void patch({ ...answers, ...changes });
+    setAnswers({});
+  };
   const elapsedMin = w ? Math.round((Date.now() - w.startedAt) / 60000) : 0;
   const suggestMinutes = elapsedMin >= 1 && elapsedMin <= 240 ? elapsedMin : undefined;
 
@@ -1623,18 +1650,14 @@ export function RoutineList({
     const id = w?.id ?? (await onStart?.());
     if (!id) return;
     if (timer.active && timer.name === REST_TIMER) timer.stop();
-    const current = await db.workouts.get(id);
-    await db.workouts.update(id, { status, minutes: status === 'done' ? (current?.minutes ?? suggestMinutes) : current?.minutes });
+    await finishSession(id, status, { answers, minutes: suggestMinutes });
     setSheet(undefined);
     back();
   };
 
   const setDate = async (date: string) => {
     if (!w) return;
-    await db.transaction('rw', db.workouts, db.sets, async () => {
-      await db.workouts.update(w.id, { date });
-      await db.sets.where('workoutId').equals(w.id).modify({ date });
-    });
+    await setSessionDate(w.id, date);
   };
 
   const { todayOrRoutine, done } = useRoutineQuestion(w, routine, exercises, sets);
@@ -1817,7 +1840,7 @@ export function RoutineList({
         <Sheet title="How did it go?" onClose={() => setSheet(undefined)}>
           <div className="ask">
             <h2>How hard was it?</h2>
-            <Chips className="five" options={RPE} value={w?.rpe as (typeof RPE)[number] | undefined} onChange={(v) => patch({ rpe: v })} />
+            <Chips className="five" options={RPE} value={(answers.rpe ?? w?.rpe) as (typeof RPE)[number] | undefined} onChange={(v) => answer({ rpe: v })} />
           </div>
           {area && (
             <div className="ask">
@@ -1825,8 +1848,8 @@ export function RoutineList({
               <Chips
                 className="two"
                 options={BACK_OPTIONS}
-                value={w?.backResponse as (typeof BACK_OPTIONS)[number] | undefined}
-                onChange={(v) => patch({ backResponse: v, checkArea: v && area })}
+                value={(answers.backResponse ?? w?.backResponse) as (typeof BACK_OPTIONS)[number] | undefined}
+                onChange={(v) => answer({ backResponse: v, checkArea: v && area })}
               />
             </div>
           )}

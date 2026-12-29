@@ -29,11 +29,11 @@ export function slotForDate(p: Programme, date: string): ProgrammeSlot | undefin
   return p.slots.find((s) => s.week === week && s.day === day);
 }
 
-/** Slot keys that have been completed or deliberately skipped. */
+/** Slot keys that have been completed or deliberately skipped. A session whose day was given to another one closes nothing. */
 export function closedSlots(p: Programme, workouts: Workout[]): Map<string, Workout> {
   const m = new Map<string, Workout>();
   for (const w of workouts) {
-    if (w.programmeId !== p.id || !w.slotKey) continue;
+    if (w.programmeId !== p.id || !w.slotKey || w.replaced) continue;
     if (w.status === 'in_progress') continue;
     const prev = m.get(w.slotKey);
     if (!prev || (prev.status === 'skipped' && w.status === 'done')) m.set(w.slotKey, w);
@@ -74,7 +74,7 @@ export function programmeDue(p: Programme, workouts: Workout[], today: string): 
   const slot = isDated(p) ? slotForDate(p, today) : nextSlot(p, mine);
   if (!slot || slot.rest || closedSlots(p, mine).has(slotKey(slot))) return undefined;
   // Already under way: it has its own card.
-  if (mine.some((w) => w.status === 'in_progress' && w.slotKey === slotKey(slot))) return undefined;
+  if (mine.some((w) => w.status === 'in_progress' && !w.replaced && w.slotKey === slotKey(slot))) return undefined;
   if (isDated(p)) return slot;
   if (slot.day > weekdayIndex(today)) return undefined;
   const monday = addDays(today, -weekdayIndex(today));
@@ -349,6 +349,11 @@ export const shownRows = (sets: SetEntry[], measure: ShownAs): SetEntry[] =>
 
 export function hasValue(s: SetEntry): boolean {
   return [s.reps, s.weight, s.seconds, s.metres].some((v) => typeof v === 'number' && !Number.isNaN(v));
+}
+
+/** Whether a set says what was done, not only the weight it was to be done with. Only these count as completed. */
+export function hasResult(s: Pick<SetEntry, 'reps' | 'seconds' | 'metres'>): boolean {
+  return [s.reps, s.seconds, s.metres].some((v) => typeof v === 'number' && !Number.isNaN(v));
 }
 
 /** First number in a free-text load such as "2 × 16 kg" → 16 (the per-bell weight), "60 kg" → 60. */

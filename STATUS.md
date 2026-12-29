@@ -3,6 +3,26 @@
 Last updated 28 December 2026. Work happens on `further-development`;
 pushing it to `main` publishes the app (see `CLAUDE.md`).
 
+## 28 December 2026: the log records only what was done
+
+An outside review of `e45b7dc` made nine findings. All were real; all are fixed, with
+tests (`src/lib/truthfulLog.test.ts`, `src/lib/recording.test.ts`).
+
+- **A set needs its reps** (or rounds, time or distance). A weight alone is refused, and
+  one already in a log no longer counts as a completed set (`hasResult`).
+- **Same as last time** copies the sets really done last time, no more, at the numbers done.
+- **GPS**: a route is saved before the recording is let go, so a failed save can be tried
+  again. If its session goes (everything erased, say) the recording stops.
+- **Timed rounds** count as saved only once they are; one that fails is tried again.
+- **Finishing without opening an exercise** keeps the effort and back answers.
+- **A programme day given to another session** is to do again (`saveSlots`,
+  `Workout.replaced`). With no routine to go by, it asks: a new session or a new name?
+- **Changing a session's date** moves its routes too. Routes moved before this keep the old date.
+- **A finished one-exercise card** on Today says what was done ("40 kg × 8").
+
+Checked in a desktop browser at 375 px with saves made to fail, not on a phone. The
+programme day and date changes were checked by tests only.
+
 ## 28 December 2026: your own weights, odd equipment, open search
 
 - **Places**: under ticked kettlebells or dumbbells, say which sizes there are and

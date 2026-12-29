@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, type Activity } from '../db/schema';
+import { db, type Activity, type Track } from '../db/schema';
 import { startWorkout } from '../actions';
 import { saveSet } from '../lib/logging';
 import { ACTIVITY_LABEL, formatDistance, formatDuration, formatPace, recentPace, type DistanceUnit } from '../lib/track';
@@ -75,7 +75,14 @@ export default function TrackScreen() {
   const finish = async () => {
     const ok = await confirm({ title: 'Finish recording?', action: 'Finish' });
     if (!ok || !rec) return;
-    const track = await t.finish();
+    let track: Track | undefined;
+    try {
+      track = await t.finish();
+    } catch {
+      // Storage full, say. The recording is still here, paused.
+      toast('That did not save. The route is kept: try Finish again.');
+      return;
+    }
     if (!track) {
       toast('Nothing was recorded.');
     } else if (itemId && workout) {
@@ -88,7 +95,9 @@ export default function TrackScreen() {
         let setNo = 1;
         while (taken.has(setNo)) setNo++;
         const values = exercise.measure === 'time' ? { seconds: track.seconds } : { metres: track.metres, seconds: track.seconds };
-        if (exercise.measure === 'time' || exercise.measure === 'distance') await saveSet(workout, item, exercise, setNo, values);
+        if (exercise.measure === 'time' || exercise.measure === 'distance') {
+          await saveSet(workout, item, exercise, setNo, values).catch(() => toast('The route is saved, but its set is not.'));
+        }
       }
     }
     nav(`/workout/${rec.workoutId}`, { replace: true });

@@ -8,12 +8,13 @@
  * ticker is mounted once for the whole app: it saves rounds from the timer's clock whatever screen
  * is open, and catches up on rounds that ended while the phone slept.
  */
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { uid, type ExerciseMethod } from '../db/schema';
-import { roundsDue, saveRounds, type MethodRun } from '../lib/methodRun';
+import { roundsDue, saveAndCount, type MethodRun } from '../lib/methodRun';
 import { runPhases } from '../lib/method';
 import type { SetValues } from '../lib/logging';
 import { useTimer } from '../timerContext';
+import { useFeedback } from '../ui';
 
 const STORE_KEY = 'method-run';
 
@@ -63,12 +64,10 @@ type Timer = ReturnType<typeof useTimer>;
 /** Seconds the run has gone on, get-ready included: what `roundsDue` reads against the phases. */
 const dueNow = (run: MethodRun, timer: Timer) => roundsDue(run, timer.phases, timer.position?.done ? Infinity : timer.elapsed);
 
-/** Mark rounds as saved first (so a second look never saves them twice), then save them. */
-function tick(run: MethodRun, rounds: number[]): Promise<boolean> {
-  if (!rounds.length) return Promise.resolve(false);
-  const next = { ...run, ticked: run.ticked + rounds.length, pin: false };
-  if (current?.id === run.id) setRun(next);
-  return saveRounds(run, rounds);
+/** Save rounds, then mark them as saved. Rejects, with nothing marked, if they did not save. */
+async function tick(run: MethodRun, rounds: number[]): Promise<void> {
+  const next = await saveAndCount(run, rounds);
+  if (next !== run && current?.id === run.id) setRun(next);
 }
 
 /**
@@ -118,7 +117,8 @@ export function dropMethodRun(timer: Timer, workoutId: string, itemId: string): 
 
 /**
  * End early: the rounds finished so far are kept, the rest stay unlogged. An AMRAP keeps its
- * count, to be logged from the screen.
+ * count, to be logged from the screen. Rejects if the rounds did not save: the run is then still
+ * there, paused, to end again.
  */
 export async function endMethodRun(timer: Timer): Promise<void> {
   const run = current;
@@ -128,13 +128,19 @@ export async function endMethodRun(timer: Timer): Promise<void> {
   }
   if (run && timer.owner === run.id) {
     const rounds = dueNow(run, timer);
-    setRun(undefined);
-    timer.stop();
-    await saveRounds(run, rounds);
+    timer.pause();
+    await tick(run, rounds);
+    if (current?.id === run.id) {
+      setRun(undefined);
+      timer.stop();
+    }
     return;
   }
   setRun(undefined);
 }
+
+/** How long to wait before trying again to save a round that did not save. */
+const RETRY_MS = 2000;
 
 /**
  * Saves the run's rounds as they end, wherever the app is. Renders nothing. Mounted once, inside
@@ -142,7 +148,11 @@ export async function endMethodRun(timer: Timer): Promise<void> {
  */
 export function MethodTicker() {
   const timer = useTimer();
+  const { toast } = useFeedback();
   const busy = useRef(false);
+  /** The run whose failed save has been mentioned, so it is said once. */
+  const warned = useRef<string>();
+  const [, tryAgain] = useState(0);
   useEffect(() => {
     const run = current;
     // An ended AMRAP waits for its total to be logged: nothing to do here.
@@ -159,16 +169,26 @@ export function MethodTicker() {
       return;
     }
     busy.current = true;
-    void tick(run, dueNow(run, timer))
-      .catch(() => undefined)
-      .finally(() => {
+    void tick(run, dueNow(run, timer)).then(
+      () => {
         busy.current = false;
         // Every round saved: the run ends itself, and the screen shows the rounds logged.
         if (finished && current?.id === run.id) {
           setRun(undefined);
           timer.stop();
         }
-      });
+      },
+      () => {
+        // The phone refused the write. The rounds are still due, so look again shortly, even if
+        // the clock has finished and would not bring us back here.
+        if (warned.current !== run.id) toast('A round did not save. Trying again.');
+        warned.current = run.id;
+        window.setTimeout(() => {
+          busy.current = false;
+          tryAgain((n) => n + 1);
+        }, RETRY_MS);
+      },
+    );
   });
   return null;
 }

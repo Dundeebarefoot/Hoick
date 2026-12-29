@@ -28,6 +28,19 @@ export function lastTimeSet<T extends LoggedSet>(last: readonly T[] | undefined,
 }
 
 /**
+ * "Same as last time": which of the open slots to fill, each with the set it repeats. Only sets
+ * really done last time, so one set done of three planned is repeated as one. A set logged without
+ * sides stands for both, and either side for a set without; left alone never becomes right.
+ */
+export function setsToRepeat<S extends { setNo: number; side?: Side }, T extends LoggedSet>(slots: readonly S[], last: readonly T[]): { slot: S; from: T }[] {
+  return slots.flatMap((slot) => {
+    const same = last.filter((p) => p.setNo === slot.setNo);
+    const from = same.find((p) => p.side === slot.side) ?? same.find((p) => !p.side || !slot.side);
+    return from ? [{ slot, from }] : [];
+  });
+}
+
+/**
  * The weight to offer for set `setNo` (and side), with the other hand's when the two differ.
  * - `last`: last time's sets of this exercise (empty or undefined if none);
  * - `today`: the sets already logged in this session for this exercise;

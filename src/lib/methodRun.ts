@@ -13,7 +13,7 @@
  * show as the large number, to correct. Log saves it as one set (`saveAmrap`).
  */
 import { db, type ExerciseMethod, type RoutineItem } from '../db/schema';
-import { hasValue } from '../db/queries';
+import { hasResult, hasValue } from '../db/queries';
 import { changePlan, saveSet, type SetValues } from './logging';
 import { asTimed, workRoundsDone } from './method';
 import type { Phase } from './timer';
@@ -74,11 +74,22 @@ export async function saveRounds(run: MethodRun, rounds: number[]): Promise<bool
     const item = workout?.items.find((i) => i.id === run.itemId);
     const exercise = item && (await db.exercises.get(item.exerciseId));
     if (!workout || !item || !exercise || (run.exerciseId && run.exerciseId !== exercise.id)) return false;
-    const logged = await db.sets.where('workoutId').equals(workout.id).filter((s) => s.itemId === run.itemId && hasValue(s)).toArray();
+    const logged = await db.sets.where('workoutId').equals(workout.id).filter((s) => s.itemId === run.itemId && hasResult(s)).toArray();
     const byHand = new Set(logged.map((s) => s.setNo));
     for (const setNo of rounds) if (!byHand.has(setNo)) await saveSet(workout, item, exercise, setNo, run.values);
     return true;
   });
+}
+
+/**
+ * Save rounds, and only then count them as saved: gives back the run with them counted. If the save
+ * fails this rejects and the run is as it was, so the same rounds are due again. A second save of a
+ * round already there changes nothing (`saveRounds`).
+ */
+export async function saveAndCount(run: MethodRun, rounds: number[]): Promise<MethodRun> {
+  if (!rounds.length) return run;
+  await saveRounds(run, rounds);
+  return { ...run, ticked: run.ticked + rounds.length, pin: false };
 }
 
 /** Remove one round's entry, leaving the others where they are (rounds keep their numbers). */

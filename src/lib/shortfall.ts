@@ -3,7 +3,7 @@
  * time ("60 kg × 5, 5, 3 · short of 3 × 5"). Pure.
  */
 import type { Exercise, RoutineItem, SetEntry } from '../db/schema';
-import { hasValue, targetMetres, targetSeconds } from '../db/queries';
+import { hasResult, targetMetres, targetSeconds } from '../db/queries';
 import { usesBodyWeight } from './bodyweight';
 import { sidesOf } from './logging';
 import { isStraight, ladderTotal } from './method';
@@ -34,7 +34,7 @@ export function readyToGoUp(last: { sets: SetEntry[]; item?: RoutineItem } | und
   if (exercise.measure !== 'weight_reps' && exercise.measure !== 'reps') return false;
   const most = mostReps(item.reps);
   if (!most || shortOf(item, exercise, last.sets)) return false;
-  return last.sets.filter((s) => hasValue(s) && s.setNo <= item.sets!).every((s) => (s.reps ?? 0) >= most);
+  return last.sets.filter((s) => hasResult(s) && s.setNo <= item.sets!).every((s) => (s.reps ?? 0) >= most);
 }
 
 /** The least one set should hold, and which of its values says so. Undefined when the plan does not say. */
@@ -51,7 +51,7 @@ function leastFor(item: RoutineItem, measure: Exercise['measure'], setNo: number
 
 /** What the sets fell short of, as the plan reads ("3 × 5"), or undefined when they did not, or nothing was logged. */
 export function shortOf(item: RoutineItem | undefined, exercise: Pick<Exercise, 'name' | 'measure' | 'bodyweight'>, sets: SetEntry[]): string | undefined {
-  const logged = sets.filter(hasValue);
+  const logged = sets.filter(hasResult);
   // An AMRAP has no number to reach.
   if (!item || !logged.length || item.method?.kind === 'amrap') return undefined;
   const planned = item.method ? item.method.rounds : (item.sets ?? item.repsBySet?.length ?? 1);

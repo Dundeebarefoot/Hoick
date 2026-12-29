@@ -3,9 +3,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type RoutineItem, type Space } from '../db/schema';
 import { programmeDue, type WeekCell } from '../db/queries';
 import { isDeload, lightItem } from '../lib/deload';
-import { dayMonth, parseIso, weekRangeLabel, weekStart, weekdayIndex, weekdayLong } from '../lib/dates';
+import { dayMonth, inWeek, parseIso, weekRangeLabel, weekStart, weekdayIndex, weekdayLong } from '../lib/dates';
 import { activityLabel, activityOf, knownActivity, type ActivityKey as Activity } from '../lib/activities';
-import { cardLine, nextUpIndex, oneOffs, sessionPath, todaysCells, weekStrip, type StripDay } from '../lib/today';
+import { cardLine, doneLine, nextUpIndex, oneOffs, sessionPath, todaysCells, weekStrip, type StripDay } from '../lib/today';
 import { anyDays, withTurns } from '../lib/turns';
 import { weekTitle } from '../lib/weeks';
 import { offSchedule, programmePath } from '../lib/schedule';
@@ -132,11 +132,18 @@ export default function Today() {
 
   const data = useLiveQuery(async () => {
     const [spaces, routines, workouts, weeks] = await Promise.all([db.spaces.orderBy('order').toArray(), db.routines.toArray(), db.workouts.toArray(), getWeeks()]);
-    return { spaces, routines, workouts, weeks, programmes: await db.programmes.toArray() };
-  }, []);
+    // What was done in this week's finished one-exercise sessions, for their cards.
+    const single = workouts.filter((w) => w.status === 'done' && w.items.length === 1 && inWeek(w.date, weekStart(today)));
+    const [sets, exercises] = await Promise.all([
+      db.sets.where('workoutId').anyOf(single.map((w) => w.id)).toArray(),
+      db.exercises.bulkGet(single.map((w) => w.items[0].exerciseId)),
+    ]);
+    const lines = new Map(single.map((w, i) => [w.id, doneLine(w, sets, exercises[i])]));
+    return { spaces, routines, workouts, weeks, lines, programmes: await db.programmes.toArray() };
+  }, [today]);
 
   if (!data) return null;
-  const { spaces, workouts, weeks, programmes } = data;
+  const { spaces, workouts, weeks, programmes, lines } = data;
   // Programmes taken in turn have their days worked out from what has been done.
   const routines = withTurns(data.routines, programmes, workouts, weekStart(today), today);
   const spaceById = new Map(spaces.map((s) => [s.id, s]));
@@ -246,6 +253,7 @@ export default function Today() {
               i === taped,
               `${c.routine.name}, ${activityLabel(a)}${STATE_WORD[c.state]}`,
               startSole,
+              c.workout && lines.get(c.workout.id),
             );
           })}
 
@@ -281,7 +289,7 @@ export default function Today() {
             const a = knownActivity(w.activity) ?? activityOf({ title: w.title }, routineById.get(w.routineId ?? ''), { space: space?.name });
             const state = w.status === 'done' ? 'done' : 'resume';
             const to = recording?.workoutId === w.id ? `/track/${w.id}` : sessionPath(w);
-            return card(w.id, to, w.title, a, state, space, w.items, cells.length + due.length + i === taped, `One-off: ${w.title}, ${activityLabel(a)}${STATE_WORD[state]}`);
+            return card(w.id, to, w.title, a, state, space, w.items, cells.length + due.length + i === taped, `One-off: ${w.title}, ${activityLabel(a)}${STATE_WORD[state]}`, undefined, lines.get(w.id));
           })}
 
           {/* On a fresh install the rest panel offers the first session instead. */}

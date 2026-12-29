@@ -156,7 +156,7 @@ export async function startWorkout({ spaceId, routine, programme, slot, title, a
     const open = await db.workouts.where('status').equals('in_progress').toArray();
     const existing = open.find((w) =>
       programme && key
-        ? w.programmeId === programme.id && w.slotKey === key
+        ? w.programmeId === programme.id && w.slotKey === key && !w.replaced
         : single
           ? // The same single exercise, still open from earlier today.
             !w.programmeId && !w.routineId && w.date === day && w.items.length === 1 && w.items[0].exerciseId === single.exerciseId

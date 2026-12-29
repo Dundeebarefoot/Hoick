@@ -9,7 +9,7 @@ import { offSchedule, routineGroups, programmePath } from '../lib/schedule';
 import { DELOAD_LOADS, isDeload } from '../lib/deload';
 import { useSwitchProgramme } from '../useSwitchProgramme';
 import { pauseProgramme, programmeAgain, slotsFromWeek } from '../lib/programmeRun';
-import { applyWeekSchedule, copyWeek, moveProgrammeDay, programmeCopy, repeatWeeks, weekSchedule, type Day } from '../lib/planning';
+import { applyWeekSchedule, saveSlots, copyWeek, moveProgrammeDay, programmeCopy, repeatWeeks, weekSchedule, type Day } from '../lib/planning';
 import { repeatLabel } from '../lib/dates';
 import { Chips, Field, Icon, IconPicker, InfoTip, Page, Sheet, parseNumber, useBusy, useFeedback } from '../ui';
 import { activityOf, knownActivity } from '../lib/activities';
@@ -253,7 +253,7 @@ function ProgrammeView({ id }: { id: string }) {
     await db.programmes.add(next);
     nav(programmePath(next.id));
   });
-  const fill = async () => patch({ slots: slotsFromWeek(p, onWeek, await getWeeks()) });
+  const fill = async () => saveSlots(id, slotsFromWeek(p, onWeek, await getWeeks()));
   const toggleDeload = (week: number) => {
     const weeks = p.deloadWeeks ?? [];
     return patch({ deloadWeeks: weeks.includes(week) ? weeks.filter((w) => w !== week) : [...weeks, week].sort((a, b) => a - b) });
@@ -293,8 +293,16 @@ function ProgrammeView({ id }: { id: string }) {
   const selDate = slotDate(p, sel);
   const selDone = slot ? closed.get(slotKey(slot)) : undefined;
 
-  const saveSlot = (next: ProgrammeSlot) => {
-    void patch({ slots: [...p.slots.filter((s) => !(s.week === next.week && s.day === next.day)), next] });
+  const saveSlot = async (next: ProgrammeSlot) => {
+    const old = find(next);
+    let renamed: Day | undefined;
+    // With no routine there is only the name to go by, so ask whether a day already logged has a new session or a new name.
+    if (old && !old.rest && !next.rest && !old.routineId && !next.routineId && old.title !== next.title && workouts.some((w) => w.slotKey === slotKey(old) && !w.replaced)) {
+      const choice = await confirm({ title: `Is ${next.title} a new session?`, body: `${old.title} is already in your log for this day.`, action: 'New, still to do', second: 'Same, new name' });
+      if (!choice) return;
+      if (choice === 'second') renamed = next;
+    }
+    await saveSlots(id, [...p.slots.filter((s) => !(s.week === next.week && s.day === next.day)), next], { renamed });
     setEditing(undefined);
   };
 
@@ -603,7 +611,7 @@ function ProgrammeView({ id }: { id: string }) {
             p={p}
             onClose={() => setCopying(false)}
             onApply={(slots) => {
-              void patch({ slots });
+              void saveSlots(id, slots);
               setCopying(false);
             }}
           />
@@ -616,7 +624,7 @@ function ProgrammeView({ id }: { id: string }) {
             context={{ programme: p.name, space: space?.name }}
             dateLabel={dayLabel(editing)}
             onClose={() => setEditing(undefined)}
-            onSave={saveSlot}
+            onSave={(s) => void saveSlot(s)}
             days={
               find(editing)
                 ? Array.from({ length: p.weeks * 7 }, (_, n) => ({ week: Math.floor(n / 7) + 1, day: n % 7 }))

@@ -1,7 +1,9 @@
-import type { Programme, Routine, RoutineItem, Workout } from '../db/schema';
-import { programmeWeek, scheduleWeek, slotKey, type CellState, type WeekCell } from '../db/queries';
+import type { Exercise, Programme, Routine, RoutineItem, SetEntry, Workout } from '../db/schema';
+import { hasResult, methodIn, programmeWeek, straightIn, scheduleWeek, slotKey, type CellState, type WeekCell } from '../db/queries';
 import { isoDate, weekDates, weekStart, weekdayIndex } from './dates';
 import { targetLine } from './prescription';
+import { shownAs } from './bodyweight';
+import { loggedLine } from './method';
 import type { WeekStart } from './weeks';
 import { offSchedule } from './schedule';
 
@@ -164,6 +166,16 @@ export function cardLine(items: RoutineItem[], state: CellState, length?: string
   }
   const size = `${items.length} exercise${items.length === 1 ? '' : 's'}`;
   return state === 'open' && length ? `${size} · ${length}` : size;
+}
+
+/**
+ * The line on a finished one-exercise card: the sets that were done ("40 kg × 8"), not the plan.
+ * Undefined where `cardLine` will do: several exercises, or a tick-off session, which logs no sets.
+ */
+export function doneLine(w: Workout, sets: SetEntry[], exercise: Exercise | undefined): string | undefined {
+  if (w.status !== 'done' || w.items.length !== 1 || w.logStyle !== 'sets' || !exercise) return undefined;
+  const done = sets.filter((s) => s.workoutId === w.id && hasResult(s)).sort((a, b) => a.setNo - b.setNo || (a.side ?? '').localeCompare(b.side ?? ''));
+  return done.length ? loggedLine(done, shownAs(exercise), methodIn(w, done), straightIn(w, done)) : 'No sets logged';
 }
 
 /**

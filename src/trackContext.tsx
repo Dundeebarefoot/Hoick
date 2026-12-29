@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, uid, type Activity, type Track, type TrackPoint, type Workout } from './db/schema';
 import { isoDate } from './lib/dates';
 import { accept, fromGpx, movingSeconds, toPoint, trackMetres, type DistanceUnit, type Fix } from './lib/track';
+import { fillMinutes, keepRoute, whenSessionGone } from './lib/recording';
 import { useWakeLock } from './lib/wakeLock';
 
 /** A route while it is being recorded. */
@@ -30,7 +31,10 @@ interface TrackApi {
   start: (workoutId: string, activity: Activity) => Promise<void>;
   pause: () => void;
   resume: () => void;
-  /** Stop and keep the route. Resolves to the saved track. */
+  /**
+   * Stop and keep the route. Resolves to the saved track. If it cannot be saved this rejects, and
+   * the recording is still there, paused, to finish again.
+   */
   finish: () => Promise<Track | undefined>;
   /** Stop and throw the route away. */
   discard: () => Promise<void>;
@@ -65,12 +69,6 @@ const asTrack = (r: Recording, endedAt?: number): Track => ({
   seconds: Math.round(movingSeconds(r.segments, r.activity)),
   source: 'gps',
 });
-
-/** A session's time is the time on the route, unless one was already entered. */
-async function fillMinutes(workoutId: string, seconds: number): Promise<void> {
-  const w = await db.workouts.get(workoutId);
-  if (w && w.minutes == null && seconds >= 30) await db.workouts.update(workoutId, { minutes: Math.max(1, Math.round(seconds / 60)) });
-}
 
 /** Attach a GPX file from a watch or another app to a session. */
 export async function importGpx(text: string, workout: Workout, activity: Activity = 'run'): Promise<Track> {
@@ -227,6 +225,17 @@ export function TrackProvider({ children }: { children: ReactNode }) {
     setRec({ id: uid(), workoutId, activity, startedAt: Date.now(), segments: [[]], paused: false });
   }, []);
 
+  /** The recording is over: stop listening, and drop the copy that would bring it back. */
+  const forget = useCallback(() => {
+    setRec(undefined);
+    setGap(undefined);
+    remember(undefined);
+  }, []);
+
+  // Its session was deleted or everything erased: stop, and keep no more of where you are.
+  const recordingFor = rec?.workoutId;
+  useEffect(() => (recordingFor ? whenSessionGone(recordingFor, forget) : undefined), [recordingFor, forget]);
+
   const pause = useCallback(() => setRec((r) => (r ? { ...r, paused: true } : r)), []);
 
   // Resuming starts a new line: wherever you went while paused is not part of the route.
@@ -239,20 +248,17 @@ export function TrackProvider({ children }: { children: ReactNode }) {
     const r = latest.current;
     if (!r) return undefined;
     const track = asTrack(r, Date.now());
-    setRec(undefined);
-    setGap(undefined);
-    remember(undefined);
-    if (!track.segments.length) return undefined; // nothing was recorded: leave no empty route behind
-    await db.tracks.put(track);
-    await fillMinutes(track.workoutId, track.seconds);
-    return track;
-  }, []);
+    if (!track.segments.length) {
+      forget(); // nothing was recorded: leave no empty route behind
+      return undefined;
+    }
+    // Paused, not cleared, until it is safely saved.
+    setRec({ ...r, paused: true });
+    remember({ ...r, paused: true });
+    return keepRoute(track, forget);
+  }, [forget]);
 
-  const discard = useCallback(async () => {
-    setRec(undefined);
-    setGap(undefined);
-    remember(undefined);
-  }, []);
+  const discard = useCallback(async () => forget(), [forget]);
 
   const dismissGap = useCallback(() => setGap(undefined), []);
 

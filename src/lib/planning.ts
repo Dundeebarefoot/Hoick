@@ -52,6 +52,43 @@ export async function moveProgrammeDay(programmeId: string, from: Day, to: Day):
   });
 }
 
+/** Whether a logged session is the one a day asks for: of the same routine, or with none, of the same name. */
+export const isSessionFor = (w: Pick<Workout, 'routineId' | 'title'>, s: Pick<ProgrammeSlot, 'routineId' | 'title'>): boolean =>
+  s.routineId || w.routineId ? w.routineId === s.routineId : w.title === s.title;
+
+/**
+ * Save a programme's days. Where a day is given to a different session, what was logged for the old
+ * one is kept but no longer ticks the day, so the new one is still to do; giving the day back ticks
+ * it again. `renamed` is a day whose session only has a new name.
+ */
+export async function saveSlots(programmeId: string, slots: ProgrammeSlot[], { renamed }: { renamed?: Day } = {}): Promise<void> {
+  await db.transaction('rw', db.programmes, db.workouts, async () => {
+    const p = await db.programmes.get(programmeId);
+    if (!p) return;
+    await db.programmes.update(programmeId, { slots });
+    const before = new Map(p.slots.map((s) => [slotKey(s), s]));
+    // Only days whose session changed: a day left alone keeps its tick whatever it is called.
+    const changed = new Map(
+      slots
+        .filter((s) => {
+          const old = before.get(slotKey(s));
+          return !s.rest && !(renamed && sameDay(s, renamed)) && !(old && !old.rest && isSessionFor(old, s));
+        })
+        .map((s) => [slotKey(s), s]),
+    );
+    if (!changed.size) return;
+    await db.workouts
+      .where('programmeId')
+      .equals(programmeId)
+      .modify((w: Workout) => {
+        const s = w.slotKey ? changed.get(w.slotKey) : undefined;
+        if (!s) return;
+        if (isSessionFor(w, s)) delete w.replaced;
+        else w.replaced = true;
+      });
+  });
+}
+
 /* ── The weekly schedule: which weekdays each routine repeats on ── */
 
 const tidyDays = (days: number[]): number[] | undefined => {

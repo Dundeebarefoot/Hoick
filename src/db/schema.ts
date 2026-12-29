@@ -248,6 +248,12 @@ export interface Workout {
   /** "week-day" of the programme slot this workout fulfils. */
   slotKey?: string;
   /**
+   * The programme's day was given to a different session after this one (`saveSlots`,
+   * `src/lib/planning.ts`), so this no longer ticks it. Still counted in the programme's results.
+   * Optional and not indexed.
+   */
+  replaced?: boolean;
+  /**
    * Set on a session from a programme's deload week: the share of the usual weight it offers, in
    * per cent. Its sets are fewer on purpose, so it is never the "last time" to go by and never
    * changes the routine. Optional and not indexed, so it needed no new database version.

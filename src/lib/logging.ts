@@ -1,5 +1,5 @@
 import { db, uid, type Exercise, type Measure, type Routine, type RoutineItem, type SetEntry, type Side, type Workout } from '../db/schema';
-import { formatSeconds, hasValue, loadCount, loadNumber } from '../db/queries';
+import { formatSeconds, hasResult, hasValue, loadCount, loadNumber } from '../db/queries';
 import { bodyText, usesBodyWeight, type ShownAs } from './bodyweight';
 import { lightItem } from './deload';
 import { needsOf } from './equipment';
@@ -65,9 +65,9 @@ export const SIDES: readonly Side[] = ['L', 'R'];
 export const sidesOf = (item: Pick<RoutineItem, 'eachSide' | 'method' | 'rungs'>): (Side | undefined)[] =>
   item.eachSide && !isStraight(item) ? ['L', 'R'] : [undefined];
 
-/** How many sets are fully logged: both sides, where sides are logged apart. */
+/** How many sets are fully logged: both sides, where sides are logged apart. A weight with no reps is not one. */
 export function setsDone(item: RoutineItem, entries: SetEntry[]): number {
-  const logged = entries.filter(hasValue);
+  const logged = entries.filter(hasResult);
   const sides = sidesOf(item);
   let n = 0;
   for (let setNo = 1; setNo <= setCount(item, entries); setNo++) {
@@ -299,6 +299,29 @@ export async function saveSet(
     if (next.count !== 2 || next.weight2 == null || next.weight2 === next.weight) delete next.weight2;
     if (hasValue(next)) await db.sets.put(next);
     else await db.sets.delete(id);
+  });
+}
+
+/** Move a session to another day, with its sets and routes: all three are read by date. */
+export async function setSessionDate(workoutId: string, date: string): Promise<void> {
+  await db.transaction('rw', db.workouts, db.sets, db.tracks, async () => {
+    await db.workouts.update(workoutId, { date });
+    await db.sets.where('workoutId').equals(workoutId).modify({ date });
+    await db.tracks.where('workoutId').equals(workoutId).modify({ date });
+  });
+}
+
+/** What the "How did it go?" sheet asks. */
+export type SessionAnswers = Pick<Workout, 'rpe' | 'backResponse' | 'checkArea'>;
+
+/**
+ * Finish (or skip) a session. `answers` are those given before it had begun, when there was no
+ * session to keep them in. `minutes` is the time to give it if none was entered.
+ */
+export async function finishSession(workoutId: string, status: 'done' | 'skipped', { answers = {}, minutes }: { answers?: SessionAnswers; minutes?: number } = {}): Promise<void> {
+  await db.transaction('rw', db.workouts, async () => {
+    const w = await db.workouts.get(workoutId);
+    if (w) await db.workouts.update(workoutId, { ...answers, status, minutes: w.minutes ?? (status === 'done' ? minutes : undefined) });
   });
 }
 

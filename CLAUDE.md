@@ -91,7 +91,10 @@ briefly in plain English, and keep the code simple and well commented.
   (dates, timers, set logging, route maths, planning, statistics); screens
   call them and do not repeat the sums.
 - **After each feature:** run `npm test` and `npm run build`, fix any type
-  errors, then give the owner a short checklist to try on the phone.
+  errors. Show the owner anything that can be judged by eye as a picture in
+  the chat, and change it there until it's right. Leave for the phone only
+  what has to be felt or tried in use: one thing at a time, answered in the
+  chat. A small change needs neither.
 
 ## Layout
 

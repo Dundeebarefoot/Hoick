@@ -95,6 +95,12 @@ briefly in plain English, and keep the code simple and well commented.
   the chat, and change it there until it's right. Leave for the phone only
   what has to be felt or tried in use: one thing at a time, answered in the
   chat. A small change needs neither.
+- **Pick the easiest way for the owner to show what they mean:** words for
+  ideas and reasons, a marked-up picture for where, a slider for how much, a
+  handle to drag for shape, a clip or example for movement and style, using
+  the app for feel. If words have missed twice, stop guessing and offer one
+  of the others. Build a new tool only when the same kind of problem keeps
+  coming back.
 
 ## Layout
 

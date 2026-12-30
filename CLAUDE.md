@@ -42,8 +42,9 @@ briefly in plain English, and keep the code simple and well commented.
   exceptional person in the field would, and tell the owner only the one or
   two things that change the result. For choices that matter, show the real
   options, what an expert would weigh up, and your pick with its reason. End
-  each finished piece of work with a "**Worth knowing:**" line: the idea behind
-  it that an expert would use again. The first time a term comes up, say what
+  each finished piece of work with "**Worth knowing:**", so the owner can spot
+  a fault and say what to change: how the part works, what it looks like when
+  it's wrong, and the word for it. The first time a term comes up, say what
   it's for and what it connects to. If another way might beat the usual one,
   say so, and whether it's proven or an idea to test. No lessons, quizzes or
   scores.
